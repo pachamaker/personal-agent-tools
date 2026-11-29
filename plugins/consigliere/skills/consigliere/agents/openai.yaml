@@ -1,0 +1,6 @@
+interface:
+  display_name: "Consigliere"
+  short_description: "Диалог, уточнение и критика по ситуации"
+  default_prompt: "Используй $consigliere как Консильери: помоги разобраться в моей мысли в свободном диалоге."
+policy:
+  allow_implicit_invocation: true

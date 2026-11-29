@@ -1,6 +1,0 @@
-interface:
-  display_name: "Консильери"
-  short_description: "Диалог, уточнение и критика по ситуации"
-  default_prompt: "Используй $personal-council как Консильери: помоги разобраться в моей мысли в свободном диалоге."
-policy:
-  allow_implicit_invocation: true

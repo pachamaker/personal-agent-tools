@@ -5,7 +5,7 @@
   },
   "plugins": [
     {
-      "name": "personal-council",
+      "name": "consigliere",
       "source": {
         "source": "local",
         "path": "./plugins/consigliere"

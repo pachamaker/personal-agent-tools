@@ -29,7 +29,7 @@ class PublicationTests(unittest.TestCase):
                 self.assertIsNone(z.testzip())
 
     def test_missing_reference_rejected(self):
-        (self.root / 'plugins/consigliere/skills/personal-council/references/council.md').unlink()
+        (self.root / 'plugins/consigliere/skills/consigliere/references/council.md').unlink()
         with self.assertRaisesRegex(ValueError, 'broken local link'):
             check(self.root)
 
