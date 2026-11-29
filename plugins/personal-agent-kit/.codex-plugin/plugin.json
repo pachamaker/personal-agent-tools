@@ -1,0 +1,19 @@
+{
+  "name": "personal-agent-kit",
+  "version": "0.2.3",
+  "description": "Twelve reusable workflows for personal projects: architecture, debugging, development, reviews, verification and handoff.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Personal Agent Kit",
+    "shortDescription": "12 навыков для личных проектов",
+    "longDescription": "12 навыков для личных проектов. Для ui-prototype отдельно установите роль ui-prototype-designer из integrations/codex/agents. Без MCP и hooks.",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ]
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Personal Agent Tools contributors"
+  }
+}

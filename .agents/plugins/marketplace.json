@@ -1,0 +1,32 @@
+{
+  "name": "personal-agent-tools",
+  "interface": {
+    "displayName": "Personal Agent Tools"
+  },
+  "plugins": [
+    {
+      "name": "personal-council",
+      "source": {
+        "source": "local",
+        "path": "./plugins/consigliere"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "personal-agent-kit",
+      "source": {
+        "source": "local",
+        "path": "./plugins/personal-agent-kit"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

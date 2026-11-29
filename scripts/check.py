@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Offline publication checks; Python 3.9+, no third-party dependencies."""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGES = {'consigliere': ('personal-council', '2.0.0', 1),
+            'personal-agent-kit': ('personal-agent-kit', '0.2.3', 12)}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def package_files(package):
+    return sorted(p.relative_to(package).as_posix() for p in package.rglob('*') if p.is_file())
+
+
+def check(root=ROOT):
+    root = root.resolve()
+    files = []
+    for p in root.rglob('*'):
+        rel = p.relative_to(root)
+        if any(x in {'.git', 'dist', '__pycache__'} for x in rel.parts):
+            continue
+        require(not p.is_symlink(), 'symlink: ' + str(rel))
+        if not p.is_file():
+            continue
+        require(p.suffix in {'.md', '.json', '.yaml', '.yml', '.py', '.toml'} or p.name in {'LICENSE', '.gitignore'}, 'unexpected file: ' + str(rel))
+        text = p.read_text(encoding='utf-8')
+        require(not re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|/(?:Users|home)/[^\s]+|sk-[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|pluginrel_[a-z0-9]+|plugins_[a-z0-9]{20,}', text), 'possible private data: ' + str(rel))
+        if p.suffix == '.json':
+            json.loads(text)
+        if p.suffix == '.md':
+            for target in re.findall(r'\]\(([^)]+)\)', text):
+                if '://' in target or target.startswith('#'):
+                    continue
+                dest = (p.parent / target.split('#')[0]).resolve()
+                require(dest.is_relative_to(root) and dest.exists(), 'broken local link: ' + str(rel) + ': ' + target)
+        files.append(rel.as_posix())
+    market = json.loads((root / '.agents/plugins/marketplace.json').read_text())
+    require(market['name'] == 'personal-agent-tools', 'marketplace identity')
+    entries = {p['name']: p for p in market['plugins']}
+    require(set(entries) == {v[0] for v in PACKAGES.values()}, 'marketplace packages')
+    for folder, (name, version, count) in PACKAGES.items():
+        package = root / 'plugins' / folder
+        manifest = json.loads((package / 'plugin.json').read_text())
+        legacy = json.loads((package / '.codex-plugin/plugin.json').read_text())
+        require(manifest.get('$schema') == 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json', 'schema: ' + name)
+        require(manifest['name'] == name and manifest['version'] == version, 'identity/version: ' + name)
+        for key in ('name', 'version', 'description', 'license', 'author'):
+            require(manifest.get(key) == legacy.get(key), 'manifest mismatch: ' + name + ': ' + key)
+        require(manifest['license'] == 'MIT', 'license: ' + name)
+        require(manifest['extensions']['com.openai']['interface'] == legacy['interface'], 'interface mismatch: ' + name)
+        require(legacy['skills'].rstrip('/') == './skills', 'skill discovery: ' + name)
+        entry = entries[name]['source']
+        require(entry['source'] == 'local' and (root / entry['path']).resolve() == package.resolve(), 'marketplace path: ' + name)
+        skills = list((package / 'skills').glob('*/SKILL.md'))
+        require(len(skills) == count, 'skill count: ' + name)
+        for skill in skills:
+            text = skill.read_text()
+            match = re.match(r'---\nname: ([a-z0-9-]+)\ndescription: "([^\n]+)"\n---\n', text)
+            require(match is not None and match[1] == skill.parent.name, 'frontmatter: ' + str(skill))
+        for rel in package_files(package):
+            require(rel in {'plugin.json', '.codex-plugin/plugin.json', 'README.md', 'CHANGELOG.md', 'LICENSE'} or rel.startswith('skills/'), 'unexpected package component: ' + rel)
+        require('Permission is hereby granted' in (package / 'LICENSE').read_text(), 'MIT text: ' + name)
+    role_text = (root / 'integrations/codex/agents/ui-prototype-designer.toml').read_text()
+    # This role intentionally uses only two JSON-compatible TOML strings and
+    # one multiline literal-free string. Reject unsupported shape, don't guess.
+    role = re.fullmatch(r'name = ("[^"\n]+")\ndescription = ("[^"\n]+")\ndeveloper_instructions = """\n([\s\S]+)\n"""\s*', role_text)
+    require(role is not None and json.loads(role[1]) == 'ui-prototype-designer' and bool(json.loads(role[2])), 'designer role')
+    require('"""' not in role[3] and '\\' not in role[3], 'unsupported role string escape')
+    require('Copyright (c) 2026 Bergside' in (root / 'plugins/personal-agent-kit/skills/ui-prototype/references/LICENSE').read_text(), 'third-party attribution')
+    return files
+
+
+if __name__ == '__main__':
+    print(f'OK: {len(check())} source files; 2 packages; 13 skills; private-data pattern scan.')
