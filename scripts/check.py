@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'consigliere': ('consigliere', '3.0.1', 1),
+PACKAGES = {'consigliere': ('consigliere', '3.0.2', 1),
             'personal-agent-kit': ('personal-agent-kit', '0.2.3', 12)}
 
 

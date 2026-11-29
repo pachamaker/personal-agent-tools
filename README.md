@@ -4,7 +4,7 @@
 
 | Пакет | Версия | Назначение |
 |---|---|---|
-| [Consigliere](plugins/consigliere/README.md) | 3.0.1 | Свободный диалог, критика по ситуации; настоящий Council по явному запросу |
+| [Consigliere](plugins/consigliere/README.md) | 3.0.2 | Свободный диалог, критика по ситуации; настоящий Council по явному запросу |
 | [Personal Agent Kit](plugins/personal-agent-kit/README.md) | 0.2.3 | 12 навыков разработки, проверки и прототипирования |
 
 Пакеты независимы. Отображаемое имя — Consigliere (Консильери), техническое имя пакета и навыка — `consigliere`. Репозиторий не содержит MCP, ключей, автоматической памяти, пользовательских историй или конфигурации аккаунта. Версии пакетов меняются отдельно.
@@ -16,31 +16,31 @@
 1. Зарегистрируйте [репозиторий](https://github.com/pachamaker/personal-agent-tools), закрепив релиз, и установите нужные пакеты:
 
 ```sh
-codex plugin marketplace add pachamaker/personal-agent-tools --ref v2.0.0
+codex plugin marketplace add pachamaker/personal-agent-tools --ref v2.0.1
 codex plugin add consigliere@personal-agent-tools
 codex plugin add personal-agent-kit@personal-agent-tools
 codex plugin list
 ```
 
-Либо [скачайте исходники v2.0.0](https://github.com/pachamaker/personal-agent-tools/archive/refs/tags/v2.0.0.zip), распакуйте, откройте терминал в корне папки и выполните `codex plugin marketplace add .`, затем те же команды установки пакетов. Для получения текущей ветки разработки вместо `--ref v2.0.0` укажите `--ref main`.
+Либо [скачайте исходники v2.0.1](https://github.com/pachamaker/personal-agent-tools/archive/refs/tags/v2.0.1.zip), распакуйте, откройте терминал в корне папки и выполните `codex plugin marketplace add .`, затем те же команды установки пакетов. Для получения текущей ветки разработки вместо `--ref v2.0.1` укажите `--ref main`.
 
 2. Откройте новый чат. Выберите Консильери в списке плагинов или явно запросите `$consigliere`. Для Kit используйте, например, `$personal-debugging` или `$personal-code-review`. Проверьте, что клиент обнаружил именно установленный навык. Не оставляйте одновременно несколько установок одного пакета из разных источников.
 3. Только для `ui-prototype` установите отдельную роль по [инструкции](integrations/codex/README.md). Остальные 11 навыков Kit от неё не зависят.
 
 Установка из GitHub не переносит вход в аккаунт, права и возможности запуска агентов. Обновление исходников не следует считать обновлением кэша установленного плагина: используйте доступный в вашей версии клиента механизм обновления/переустановки и проверяйте версию в новом чате.
 
-## Готовые ZIP: релиз v2.0.0
+## Готовые ZIP: релиз v2.0.1
 
-- [Consigliere 3.0.1](https://github.com/pachamaker/personal-agent-tools/releases/download/v2.0.0/consigliere-3.0.1.zip)
-- [Personal Agent Kit 0.2.3](https://github.com/pachamaker/personal-agent-tools/releases/download/v2.0.0/personal-agent-kit-0.2.3.zip)
-- [SHA256SUMS](https://github.com/pachamaker/personal-agent-tools/releases/download/v2.0.0/SHA256SUMS)
-- [Описание релиза](https://github.com/pachamaker/personal-agent-tools/releases/tag/v2.0.0)
+- [Consigliere 3.0.2](https://github.com/pachamaker/personal-agent-tools/releases/download/v2.0.1/consigliere-3.0.2.zip)
+- [Personal Agent Kit 0.2.3](https://github.com/pachamaker/personal-agent-tools/releases/download/v2.0.1/personal-agent-kit-0.2.3.zip)
+- [SHA256SUMS](https://github.com/pachamaker/personal-agent-tools/releases/download/v2.0.1/SHA256SUMS)
+- [Описание релиза](https://github.com/pachamaker/personal-agent-tools/releases/tag/v2.0.1)
 
 Версия релиза набора и версии отдельных пакетов независимы.
 
 ## Переход с personal-council
 
-В версии 3.0.1 технический идентификатор пакета и навыка изменён на `consigliere`. Обновите источник marketplace до релиза v2.0.0, установите `consigliere@personal-agent-tools`, проверьте новую версию, затем удалите прежний `personal-council@personal-agent-tools` поддерживаемой командой клиента. Не держите обе установки активными. В новом чате используйте `$consigliere`. Это переименование не переносит историю разговоров. Обновление приватного плагина аккаунта выполняется отдельно и не заменяется установкой marketplace.
+В версии 3.0.1 технический идентификатор пакета и навыка изменён на `consigliere`. Обновите источник marketplace до релиза v2.0.1, установите `consigliere@personal-agent-tools`, проверьте новую версию, затем удалите прежний `personal-council@personal-agent-tools` поддерживаемой командой клиента. Не держите обе установки активными. В новом чате используйте `$consigliere`. Это переименование не переносит историю разговоров. Обновление приватного плагина аккаунта выполняется отдельно и не заменяется установкой marketplace.
 
 ## ChatGPT и iPhone
 
