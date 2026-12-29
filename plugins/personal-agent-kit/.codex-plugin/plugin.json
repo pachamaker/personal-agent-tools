@@ -1,12 +1,12 @@
 {
   "name": "personal-agent-kit",
-  "version": "0.5.0",
-  "description": "32 portable workflows for engineering, product discovery, research, writing and design.",
+  "version": "0.6.0",
+  "description": "33 portable workflows for engineering, product discovery, research, writing and design.",
   "skills": "./skills/",
   "interface": {
     "displayName": "Personal Agent Kit",
-    "shortDescription": "32 навыка для разработки, исследований, дизайна и текстов",
-    "longDescription": "32 навыка для разработки, исследований, дизайна и текстов. Для ui-prototype отдельно установите роль ui-prototype-designer из integrations/codex/agents. Без MCP и hooks.",
+    "shortDescription": "33 навыка для разработки, исследований, дизайна и текстов",
+    "longDescription": "33 навыка для разработки, исследований, дизайна и текстов. Для ui-prototype отдельно установите роль ui-prototype-designer из integrations/codex/agents. Без MCP и hooks.",
     "category": "Productivity",
     "capabilities": [
       "Instructions"
