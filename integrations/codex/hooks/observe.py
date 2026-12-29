@@ -9,15 +9,16 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evidence
+import guards
 
 MAX_EVENT = 2 * 1024 * 1024
 BASE = Path(__file__).resolve().parent.parent / 'turns'
 PREFIX = 'harness: '
 
 
-def policy(line):
+def policy(line, cwd):
     opts = json.loads(line[len(PREFIX):])
-    if not isinstance(opts, dict) or set(opts) - {'review', 'test', 'ci'}:
+    if not isinstance(opts, dict) or set(opts) - guards.SETTINGS - {'review', 'test', 'ci'}:
         raise ValueError
     if type(opts.get('review', False)) is not bool:
         raise ValueError
@@ -27,6 +28,7 @@ def policy(line):
     if 'ci' in opts:
         ci = opts['ci']
         state['ci'] = [evidence.token(ci['repo']), evidence.token(ci['workflow'])]
+    state.update(guards.settings(opts, cwd))
     return state
 
 
@@ -44,33 +46,48 @@ def process(event, path):
         for old in BASE.glob('*.json'):
             if not old.is_symlink() and time.time() - old.stat().st_mtime > 86400:
                 old.unlink(missing_ok=True)
-        state = policy(event['prompt'].splitlines()[0])
-        state['initial'] = evidence.snapshot(cwd)['version']
+        state = policy(event['prompt'].splitlines()[0], cwd)
+        try:
+            initial = evidence.snapshot(cwd, state['protected'])
+            state['initial'] = initial['version']
+            state['protected_initial'] = initial['protected']
+        except Exception:
+            state['initial'] = None
         save(path, state)
-        return []
+        return [] if state['initial'] else ['Снимок Git недоступен. Действуют только предупреждения о границах.']
     if not path.exists():
         return []
     if path.is_symlink():
         raise ValueError
     state = json.loads(path.read_bytes())
+    if name == 'PreToolUse':
+        messages = guards.before(event, state, cwd)
+    else:
+        messages = []
+    is_test = name in ('PreToolUse', 'PostToolUse') and evidence.test_command(event, state)
+    is_ci = name == 'PostToolUse' and event.get('tool_name', '').endswith('__fetch_commit_workflow_runs')
+    is_review = (name in ('SubagentStart', 'SubagentStop') and
+                 event.get('agent_type') == 'readiness-reviewer')
     # Invalidate evidence before parsing potentially incomplete results.
-    if name == 'PostToolUse':
-        if evidence.test_command(event, state):
-            state.pop('tested', None)
-        if str(event.get('tool_name')).endswith('__fetch_commit_workflow_runs'):
-            state.pop('green', None)
-    if name in ('SubagentStart', 'SubagentStop') and event.get('agent_type') == 'readiness-reviewer':
+    if is_test:
+        state.pop('tested', None)
+    if is_ci:
+        state.pop('green', None)
+    if is_review:
         state.pop('reviewed', None)
     try:
-        if name in ('PreToolUse', 'PostToolUse') and not (
-                evidence.test_command(event, state) or
-                event.get('tool_name', '').endswith('__fetch_commit_workflow_runs')):
-            return []
-        return evidence.record(event, state, evidence.snapshot(cwd))
+        if state['initial'] and (is_test or is_ci or is_review or name == 'Stop'):
+            snap = evidence.snapshot(cwd, state['protected'])
+            messages.extend(evidence.record(event, state, snap))
+            if name == 'Stop' and state['protected_initial'] != snap['protected']:
+                messages.append('Изменились файлы в защищённой области. Сверьте изменения с поручением.')
+            if name == 'Stop' and not state['allow_file_changes'] and state['initial'] != snap['version']:
+                messages.append('В режиме чтения изменилось состояние Git. Уточните источник изменений.')
+        return messages
     finally:
         if name == 'Stop':
             path.unlink(missing_ok=True)
-        else:
+        elif is_test or is_ci or is_review:
             save(path, state)
 
 

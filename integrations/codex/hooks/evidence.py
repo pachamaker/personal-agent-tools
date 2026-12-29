@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import stat
 import subprocess
 
@@ -28,7 +27,7 @@ def git(cwd, *args, limit=1024 * 1024):
     return result.stdout
 
 
-def snapshot(cwd):
+def snapshot(cwd, protected=()):
     """Fingerprint HEAD, index and visible working files. Fail closed on incomplete input."""
     root = Path(os.fsdecode(git(cwd, 'rev-parse', '--show-toplevel').removesuffix(b'\n')))
     head = git(root, 'rev-parse', '--verify', 'HEAD').decode().strip()
@@ -46,6 +45,7 @@ def snapshot(cwd):
     if len(files) > 4000:
         raise ValueError
     fingerprint = hashlib.sha256(head.encode() + index + others)
+    selected = hashlib.sha256()
     budget = 32 * 1024 * 1024
     clean = not others and not git(root, 'diff-index', '--cached', '--name-only', '-z', head)
     for name, (mode, oid) in files.items():
@@ -56,6 +56,8 @@ def snapshot(cwd):
             fingerprint.update(b'-')
             clean = False
             continue
+        if protected and any(token(str(x)) in protected for x in (path, *path.parents)):
+            selected.update(name + b'\0' + str((mode, oid, info.st_size, info.st_mtime_ns, info.st_ctime_ns)).encode())
         if not stat.S_ISREG(info.st_mode) or path.resolve() != path:
             raise ValueError
         # Do not read common local credential files, even in a misconfigured Git index.
@@ -80,7 +82,8 @@ def snapshot(cwd):
             clean = blob.hexdigest().encode() == oid and executable == (mode == b'100755')
     if head != git(root, 'rev-parse', '--verify', 'HEAD').decode().strip():
         raise ValueError
-    return {'version': fingerprint.hexdigest(), 'head': head, 'clean': clean}
+    return {'version': fingerprint.hexdigest(), 'head': head, 'clean': clean,
+            'protected': selected.hexdigest()}
 
 
 def command(event):

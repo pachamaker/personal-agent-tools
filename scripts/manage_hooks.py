@@ -12,7 +12,7 @@ import tempfile
 import tomllib
 
 SOURCE = Path(__file__).resolve().parents[1] / 'integrations/codex/hooks'
-FILES = ('evidence.py', 'observe.py')
+FILES = ('evidence.py', 'guards.py', 'harness_privacy.py', 'observe.py')
 EVENTS = ('UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'SubagentStart', 'SubagentStop', 'Stop')
 
 
