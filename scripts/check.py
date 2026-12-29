@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {'consigliere': ('consigliere', '3.0.2', 1),
-            'personal-agent-kit': ('personal-agent-kit', '0.2.3', 12)}
+            'personal-agent-kit': ('personal-agent-kit', '0.3.0', 12)}
 
 
 def require(ok, message):
@@ -66,12 +66,17 @@ def check(root=ROOT):
         for rel in package_files(package):
             require(rel in {'plugin.json', '.codex-plugin/plugin.json', 'README.md', 'CHANGELOG.md', 'LICENSE'} or rel.startswith('skills/'), 'unexpected package component: ' + rel)
         require('Permission is hereby granted' in (package / 'LICENSE').read_text(), 'MIT text: ' + name)
-    role_text = (root / 'integrations/codex/agents/ui-prototype-designer.toml').read_text()
-    # This role intentionally uses only two JSON-compatible TOML strings and
-    # one multiline literal-free string. Reject unsupported shape, don't guess.
-    role = re.fullmatch(r'name = ("[^"\n]+")\ndescription = ("[^"\n]+")\ndeveloper_instructions = """\n([\s\S]+)\n"""\s*', role_text)
-    require(role is not None and json.loads(role[1]) == 'ui-prototype-designer' and bool(json.loads(role[2])), 'designer role')
-    require('"""' not in role[3] and '\\' not in role[3], 'unsupported role string escape')
+    roles = root / 'integrations/codex/agents'
+    required = {'ui-prototype-designer', 'readiness-reviewer', 'technical-writer',
+                'senior-architect-adr', 'senior-dev-planner'}
+    require({p.stem for p in roles.glob('*.toml')} == required, 'role inventory')
+    for path in roles.glob('*.toml'):
+        role_text = path.read_text()
+        # This role intentionally uses only two JSON-compatible TOML strings and
+        # one multiline literal-free string. Reject unsupported shape, don't guess.
+        role = re.fullmatch(r'name = ("[^"\n]+")\ndescription = ("[^"\n]+")\ndeveloper_instructions = """\n([\s\S]+)\n"""\s*', role_text)
+        require(role is not None and json.loads(role[1]) == path.stem and bool(json.loads(role[2]).strip()) and bool(role[3].strip()), 'invalid role: ' + path.name)
+        require('"""' not in role[3] and '\\' not in role[3], 'unsupported role string escape')
     require('Copyright (c) 2026 Bergside' in (root / 'plugins/personal-agent-kit/skills/ui-prototype/references/LICENSE').read_text(), 'third-party attribution')
     return files
 
