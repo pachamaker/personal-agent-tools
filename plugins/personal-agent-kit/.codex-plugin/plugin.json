@@ -1,6 +1,6 @@
 {
   "name": "personal-agent-kit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "32 portable workflows for engineering, product discovery, research, writing and design.",
   "skills": "./skills/",
   "interface": {

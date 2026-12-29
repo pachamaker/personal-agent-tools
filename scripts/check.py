@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'consigliere': ('consigliere', '3.1.0', 6),
-            'personal-agent-kit': ('personal-agent-kit', '0.4.0', 32)}
+PACKAGES = {'consigliere': ('consigliere', '3.10.0', 6),
+            'personal-agent-kit': ('personal-agent-kit', '0.5.0', 32)}
 
 
 def require(ok, message):
