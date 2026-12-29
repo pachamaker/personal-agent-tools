@@ -1,6 +1,6 @@
 # Personal Agent Kit · 0.7.0
 
-33 самостоятельных навыка; установка через [корневой README](../../README.md).
+34 самостоятельных навыка; установка через [корневой README](../../README.md).
 
 | Навык | Когда применять |
 |---|---|
@@ -10,6 +10,7 @@
 | personal-commit-work | Подготовка разрешённого коммита |
 | personal-debugging | Воспроизведение и поиск причины |
 | personal-delivery-loop | Выполнение и возобновление многоэтапной задачи |
+| [personal-evidence-map](skills/personal-evidence-map/SKILL.md) | Сверить состав сводки и основания выводов |
 | personal-feature-work | Реализация функции |
 | personal-project-bootstrap | Подготовка проекта |
 | personal-react-dev | React с TypeScript |
