@@ -5,10 +5,13 @@
 | Задача | Навык | Отдельная роль |
 |---|---|---|
 | Проверить итог | personal-readiness-check | readiness-reviewer |
+| Сверить состав сводки и основания выводов | personal-evidence-map | evidence-auditor |
 | Сравнить решения | personal-architecture | senior-architect-adr |
 | Спланировать изменение | personal-feature-work | senior-dev-planner |
 | Подготовить документацию | — | technical-writer |
 | Собрать прототип | ui-prototype | ui-prototype-designer обязательна |
+
+Для независимого аудита полноты передайте evidence-auditor исходный перечень, период и проверяемую версию. Без роли можно выполнить самостоятельную сверку.
 
 Для React используйте personal-react-dev. Для проекта со своим процессом QA начните с него. В остальных случаях personal-test-plan поможет подготовить регрессию. Не запускайте два процесса для одного и того же плана.
 
