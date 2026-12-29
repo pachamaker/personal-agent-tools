@@ -28,6 +28,23 @@ class PublicationTests(unittest.TestCase):
                 self.assertFalse(any(p.startswith(('plugins/', '.agents/', 'integrations/')) for p in z.namelist()))
                 self.assertIsNone(z.testzip())
 
+    def test_role_missing_rejected(self):
+        (self.root / 'integrations/codex/agents/readiness-reviewer.toml').unlink()
+        with self.assertRaisesRegex(ValueError, 'role inventory'):
+            check(self.root)
+
+    def test_role_identity_must_match_filename(self):
+        path = self.root / 'integrations/codex/agents/senior-dev-planner.toml'
+        path.write_text(path.read_text().replace('senior-dev-planner', 'another-role'))
+        with self.assertRaisesRegex(ValueError, 'invalid role'):
+            check(self.root)
+
+    def test_role_cannot_add_settings(self):
+        path = self.root / 'integrations/codex/agents/technical-writer.toml'
+        path.write_text(path.read_text() + 'model = "example"\n')
+        with self.assertRaisesRegex(ValueError, 'invalid role'):
+            check(self.root)
+
     def test_missing_reference_rejected(self):
         (self.root / 'plugins/consigliere/skills/consigliere/references/council.md').unlink()
         with self.assertRaisesRegex(ValueError, 'broken local link'):
