@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {'consigliere': ('consigliere', '3.10.0', 6),
-            'personal-agent-kit': ('personal-agent-kit', '0.7.0', 34)}
+            'personal-agent-kit': ('personal-agent-kit', '0.7.0', 35)}
 
 
 def require(ok, message):
@@ -86,7 +86,8 @@ def check(root=ROOT):
         require('Permission is hereby granted' in (package / 'LICENSE').read_text(), 'MIT text: ' + name)
     roles = root / 'integrations/codex/agents'
     required = {'ui-prototype-designer', 'readiness-reviewer', 'technical-writer',
-                'senior-architect-adr', 'evidence-auditor', 'senior-dev-planner'}
+                'senior-architect-adr', 'senior-dev-planner',
+                'evidence-auditor', 'regression-reviewer'}
     require({p.stem for p in roles.glob('*.toml')} == required, 'role inventory')
     for path in roles.glob('*.toml'):
         role_text = path.read_text()
