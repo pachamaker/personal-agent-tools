@@ -41,8 +41,10 @@ def latest(repo):
     return tag
 
 
-def fetch(repo, tag, tmp):
-    """Read selected Git blobs without checking out or running release scripts."""
+def fetch(repo, tag, tmp, *, core=False, core_only=False):
+    require(re.fullmatch(r'[\w-]+/[\w.-]+', repo) and '..' not in repo
+            and re.fullmatch('v' + VERSION, tag), 'invalid release reference')
+    # Read selected Git blobs without checking out or running release scripts.
     git = tmp / 'bare'
     env = dict(os.environ, GIT_TERMINAL_PROMPT='0')
 
@@ -55,8 +57,12 @@ def fetch(repo, tag, tmp):
     run('fetch', '--depth=1', f'https://github.com/{repo}.git', 'refs/tags/' + tag)
     commit = run('rev-parse', 'FETCH_HEAD^{commit}').decode().strip()
     root = tmp / 'source'
-    for row in run('ls-tree', '-r', commit, 'plugins/personal-agent-kit/skills',
-                   'plugins/consigliere', 'integrations/codex/agents').decode().splitlines():
+    paths = ['plugins/personal-agent-kit/skills', 'plugins/consigliere', 'integrations/codex/agents']
+    if core_only:
+        paths = []
+    if core or core_only:
+        paths.append('integrations/codex/core')
+    for row in run('ls-tree', '-r', commit, *paths).decode().splitlines():
         meta, name = row.split('\t')
         if name.startswith('plugins/consigliere/skills/wishlist/'):
             continue
@@ -93,6 +99,23 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
+CORE_FILES = {'AGENTS.md', 'analysis.md', 'context.md', 'engineering.md',
+              'external-actions.md', 'git.md', 'verification.md'}
+MARKER = b'harness-core:'
+
+
+def core_source(root):
+    source = root / 'integrations/codex/core'
+    require(source.is_dir() and set(digest(source)) == CORE_FILES | {'README.md'},
+            'unexpected core inventory')
+    for name in CORE_FILES:
+        path = source / name
+        require(path.is_file() and 0 < path.stat().st_size <= 65536, 'invalid core file')
+        text = path.read_text(encoding='utf-8')
+        require(text.strip() and chr(0) not in text, 'invalid core content')
+    return source
+
+
 class Profile:
     def __init__(self, home):
         self.home = home.resolve()
@@ -120,6 +143,11 @@ class Profile:
             rejected = backup / 'rejected' / key
             current = digest(path)
             if current == before:
+                continue
+            # A concurrent edit can leave the new pointer in AGENTS.md.
+            # Keep its target until the user resolves both sides together.
+            if path.parent == self.base / 'core' and 'AGENTS.md' in conflicts:
+                conflicts.append(key)
                 continue
             if current != after and not (current is None and moved.exists()
                                          and (key not in journal['done'] or rejected.exists())):
@@ -191,7 +219,90 @@ class Profile:
             raise
         print('Backup', backup.name)
 
+    def core_path(self, tag):
+        require(re.fullmatch('v' + VERSION, tag), 'invalid core tag')
+        return self.base / 'core' / tag
+
+    def loader(self, tag):
+        path = self.core_path(tag) / 'AGENTS.md'
+        return (f'<!-- harness-core:start -->\n'
+                f'Перед работой прочитай {json.dumps(str(path), ensure_ascii=False)} и применимые '
+                'инструкции из того же каталога. Относительные ссылки разрешай оттуда. '
+                'При расхождении соблюдай локальные правила этого профиля и ограничения доступа.\n'
+                '<!-- harness-core:end -->').encode()
+
+    def agents(self, previous):
+        path = self.home / 'AGENTS.md'
+        require(digest(self.home / 'AGENTS.override.md') is None, 'global override present')
+        before = digest(path)
+        require(not isinstance(before, dict), 'invalid AGENTS.md')
+        data = path.read_bytes() if before is not None else b''
+        data.decode('utf-8')
+        if previous:
+            require(data.count(MARKER) == 2 and data.count(self.loader(previous)) == 1,
+                    'core loader conflict in AGENTS.md')
+        else:
+            require(MARKER not in data, 'existing core loader')
+        return path, before, data
+
+    def verify_core(self, state):
+        self.agents(state['tag'])
+        require(digest(self.core_path(state['tag'])) == state['core_hashes'],
+                'core conflict: keep local edits and compare with the installed tag')
+
+    def compare_core(self, state, tmp):
+        require('core' in state['parts'], 'core not enabled')
+        tag = state['tag']
+        current = self.core_path(tag)
+        local = digest(current)
+        require(isinstance(local, dict), 'missing core directory')
+        incoming = latest(state['repo'])
+        snapshots = {}
+        for ref in dict.fromkeys((tag, incoming)):
+            work = tmp / ref
+            work.mkdir()
+            root, commit = fetch(state['repo'], ref, work, core_only=True)
+            if ref == tag:
+                require(commit == state['commit'], 'installed tag moved')
+            snapshots[ref] = core_source(root)
+        review = Path(tempfile.mkdtemp(prefix='compare-', dir=self.base))
+        for name, source in [('base', snapshots[tag]), ('incoming', snapshots[incoming])]:
+            target = review / name
+            target.mkdir()
+            for filename in CORE_FILES:
+                shutil.copyfile(source / filename, target / filename)
+        require(digest(review / 'base') == state['core_hashes'], 'base mismatch')
+        shutil.copytree(current, review / 'local', symlinks=True)
+        require(digest(review / 'local') == local, 'concurrent core edit')
+        write(review / 'loader.txt', self.loader(tag))
+        print(review.name, tag, '->', incoming)
+
+    def stage_core(self, root, state, tag, tmp, changes):
+        previous = state['tag'] if 'core_hashes' in state else None
+        if previous:
+            self.verify_core(state)
+        path, before, data = self.agents(previous)
+        source = core_source(root)
+        staged = tmp / 'core'
+        staged.mkdir()
+        for name in CORE_FILES:
+            shutil.copyfile(source / name, staged / name)
+        dest = self.core_path(tag)
+        require(digest(dest) is None, 'occupied core destination')
+        changes[dest] = None, staged
+        # Publish one pointer only after all seven files are in place.
+        if previous:
+            data = data.replace(self.loader(previous), self.loader(tag))
+        else:
+            data += (b'\n\n' if data else b'') + self.loader(tag) + b'\n'
+        candidate = tmp / 'AGENTS.md'
+        write(candidate, data)
+        changes[path] = before, candidate
+        return digest(staged)
+
     def verify(self, state):
+        if 'core' in state['parts']:
+            self.verify_core(state)
         for key, expected in state['files'].items():
             require(digest(self.home / key) == expected, 'local changes or missing files')
         for project in state['projects']:
@@ -286,13 +397,19 @@ class Profile:
             shutil.copytree(package, tmp / 'cache')
             targets[self.market] = market
             targets[cache] = tmp / 'cache'
-        require(targets, 'empty selection')
+        require(targets or 'core' in state['parts'], 'empty selection')
         return targets, skills
 
     def install(self, state, tag, tmp):
         first = 'tag' not in state
         old = state.get('files', {})
-        root, commit = fetch(state['repo'], tag, tmp)
+        if 'core' in state['parts']:
+            root, commit = fetch(state['repo'], tag, tmp, core=True,
+                                 core_only=set(state['parts']) == {'core'})
+            if tag == state.get('tag'):
+                require(commit == state['commit'], 'installed tag moved')
+        else:
+            root, commit = fetch(state['repo'], tag, tmp)
         targets, skills = self.layout(root, state, tmp)
         files = {self.relative(p): digest(src) for p, src in targets.items()}
         changes = {}
@@ -310,10 +427,21 @@ class Profile:
                 changes[path] = before, src
         self.configure(state, tmp, changes, first)
         new = dict(state, files=files, skills=skills, tag=tag, commit=commit)
+        if 'core' in state['parts']:
+            new['core_hashes'] = self.stage_core(root, state, tag, tmp, changes)
         candidate = tmp / 'installed.json'
         write(candidate, new)
         changes[self.state] = digest(self.state), candidate
-        self.apply(changes, lambda: self.verify(new))
+
+        def verify_install():
+            self.verify(new)
+            if 'core_hashes' in state:
+                require(digest(self.core_path(state['tag'])) == state['core_hashes'],
+                        'previous core edited during update')
+            if 'core' in new['parts']:
+                self.verify_core(new)
+
+        self.apply(changes, verify_install)
         return new
 
     def launch_agent(self):
@@ -348,7 +476,15 @@ class Profile:
                 state = self.install(state, latest(args.repo), tmp)
             else:
                 state = load(self.state)
-                if args.command == 'check':
+                if args.command == 'compare-core':
+                    self.compare_core(state, tmp)
+                    return
+                if args.command == 'enable-core':
+                    require('core' not in state['parts'], 'core already enabled')
+                    self.verify(state)
+                    state = dict(state, parts=[*state['parts'], 'core'])
+                    state = self.install(state, state['tag'], tmp)
+                elif args.command == 'check':
                     self.verify(state)
                 else:
                     changes = {}
@@ -372,10 +508,10 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     init = commands.add_parser('init')
     init.add_argument('--repo', required=True, help='trusted public owner/repository')
-    init.add_argument('--parts', nargs='+', choices=['kit', 'roles', 'advisor'], required=True)
+    init.add_argument('--parts', nargs='+', choices=['kit', 'roles', 'advisor', 'core'], required=True)
     init.add_argument('--secondary', help='secondary marketplace ID for Consigliere')
     init.add_argument('--project', type=Path, action='append')
-    for command in ('check', 'now', 'auto', 'launchd'):
+    for command in ('check', 'now', 'auto', 'launchd', 'enable-core', 'compare-core'):
         commands.add_parser(command)
     args = parser.parse_args()
     home = Path(os.environ.get('CODEX_HOME', Path.home() / '.codex'))
