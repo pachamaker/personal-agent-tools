@@ -1,0 +1,34 @@
+name: Publish v0.5.1
+on:
+  push:
+    branches: [release-v0.5.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.created && github.repository == 'pachamaker/personal-agent-tools'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c7366ed500a6d127e62d472efa800c32af8a7b5b
+          persist-credentials: false
+      - run: |
+          python3 scripts/check.py
+          python3 -m unittest discover -s tests
+          python3 scripts/build.py
+          cd dist
+          sha256sum -c SHA256SUMS
+          echo '3751eef7e0f7475292698ad9fcde3b0f84909bcf64ecf267865e8de6096f2fe8  consigliere-3.10.0.zip' | sha256sum -c -
+          echo '6f1738f53746e876b707a60fa2d6ecd59bf9b16d4754d45aab7558c593994fe0  personal-agent-kit-0.5.0.zip' | sha256sum -c -
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          В [PR #6](https://github.com/pachamaker/personal-agent-tools/pull/6) добавлен обновлятор для macOS и Linux. Он устанавливает выбранные компоненты из стабильных релизов, сохраняет резервные копии, проверяет дубли и восстанавливает файлы при ошибках.
+          
+          [Инструкция по установке и расписанию](https://github.com/pachamaker/personal-agent-tools/blob/v0.5.1/integrations/codex/updates.md) · [Исходники v0.5.1](https://github.com/pachamaker/personal-agent-tools/archive/refs/tags/v0.5.1.zip)
+          
+          Для обновлятора нужны Python 3.11+, Git и Codex CLI. Скрипты находятся в исходниках. Архивы Personal Agent Kit 0.5.0 и Consigliere 3.10.0 не изменились с v0.5.0.
+          EOF
+          gh release create v0.5.1 dist/*.zip dist/SHA256SUMS --target c7366ed500a6d127e62d472efa800c32af8a7b5b --latest --title 'Personal Agent Tools 0.5.1 — автоматическое обновление' --notes-file "$RUNNER_TEMP/notes.md"
