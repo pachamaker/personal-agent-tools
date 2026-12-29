@@ -66,7 +66,7 @@ def duplicates(data, cwd):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cwd', type=Path, default=Path.cwd())
+    parser.add_argument('--cwd', type=Path, default=Path('.'))
     args = parser.parse_args()
     try:
         cwd = args.cwd.resolve(strict=True)

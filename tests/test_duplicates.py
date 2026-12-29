@@ -40,6 +40,19 @@ class DuplicateTests(unittest.TestCase):
             with self.subTest(data=data):
                 self.run_check(data, 2)
 
+    @patch('os.getcwd', side_effect=FileNotFoundError)
+    @patch.object(check, 'catalog')
+    def test_removed_working_directory(self, catalog, getcwd):
+        catalog.return_value = [self.row]
+        with patch.object(sys, 'argv', ['check_duplicates.py']), \
+                patch('sys.stderr', new_callable=io.StringIO):
+            self.assertEqual(check.main(), 2)
+        catalog.assert_not_called()
+        with patch.object(sys, 'argv', ['check_duplicates.py', '--cwd', str(self.cwd)]), \
+                patch('sys.stdout', new_callable=io.StringIO):
+            self.assertEqual(check.main(), 0)
+        catalog.assert_called_once_with(self.cwd)
+
     @patch('check_duplicates.subprocess.Popen')
     def test_protocol(self, popen):
         server = popen.return_value.__enter__.return_value

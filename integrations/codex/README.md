@@ -26,7 +26,15 @@ cp -i integrations/codex/agents/ui-prototype-designer.toml "$agent_dir/"
 
 ## Проверка дублей
 
-Из корня исходников запустите команду до и после установки, обновления или синхронизации. Нужны Python 3.9+ и Codex CLI с поддержкой `app-server` и `skills/list`.
+Нужны Python 3.9+ и Codex CLI с поддержкой `app-server` и `skills/list`. Запустите проверку до и после установки, обновления или синхронизации. В обоих случаях укажите один и тот же проект вместо `/path/to/project`.
+
+Если устанавливаете пакеты через marketplace или из архива `v0.4.0`, откройте [check_duplicates.py](../../scripts/check_duplicates.py) на GitHub и нажмите **Download raw file**. Из каталога со скачанным файлом выполните
+
+```sh
+python3 check_duplicates.py --cwd /path/to/project
+```
+
+Если скрипт уже есть в исходниках, выполните из корня репозитория
 
 ```sh
 python3 scripts/check_duplicates.py --cwd /path/to/project
