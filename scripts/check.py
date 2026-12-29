@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {'consigliere': ('consigliere', '3.10.0', 6),
-            'personal-agent-kit': ('personal-agent-kit', '0.6.0', 33)}
+            'personal-agent-kit': ('personal-agent-kit', '0.7.0', 33)}
 
 
 def require(ok, message):

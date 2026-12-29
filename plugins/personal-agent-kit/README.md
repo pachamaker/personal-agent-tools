@@ -1,4 +1,4 @@
-# Personal Agent Kit · 0.6.0
+# Personal Agent Kit · 0.7.0
 
 33 самостоятельных навыка; установка через [корневой README](../../README.md).
 
