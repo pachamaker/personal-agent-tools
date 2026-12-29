@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = {'consigliere': ('consigliere', '3.0.2', 1),
-            'personal-agent-kit': ('personal-agent-kit', '0.3.0', 12)}
+PACKAGES = {'consigliere': ('consigliere', '3.1.0', 6),
+            'personal-agent-kit': ('personal-agent-kit', '0.4.0', 32)}
 
 
 def require(ok, message):
@@ -16,6 +16,16 @@ def require(ok, message):
 
 def package_files(package):
     return sorted(p.relative_to(package).as_posix() for p in package.rglob('*') if p.is_file())
+
+
+# Scan paths and content. Use synthetic fragments in tests so fixtures can ship.
+PRIVATE_MARKERS = re.compile(
+    r'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|'
+    r'AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{12,}|'
+    r'(?i:https?://[^/\s]*?(?:\.internal|\.corp|\.local)(?:[:/\s]|$)|'
+    r'https?://[^/\s:@]+:[^/\s@]+@|[a-z]:\\Users\\[^\\\s]+|'
+    r'bearer\s+[a-z0-9._~-]{20,}|sk-[a-z0-9_-]{20,})'
+)
 
 
 def check(root=ROOT):
@@ -31,6 +41,7 @@ def check(root=ROOT):
         require(p.suffix in {'.md', '.json', '.yaml', '.yml', '.py', '.toml'} or p.name in {'LICENSE', '.gitignore'}, 'unexpected file: ' + str(rel))
         text = p.read_text(encoding='utf-8')
         require(not re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|/(?:Users|home)/[^\s]+|sk-[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|pluginrel_[a-z0-9]+|plugins_[a-z0-9]{20,}', text), 'possible private data: ' + str(rel))
+        require(not PRIVATE_MARKERS.search(rel.as_posix() + '\n' + text), 'possible private data: ' + str(rel))
         if p.suffix == '.json':
             json.loads(text)
         if p.suffix == '.md':
@@ -44,6 +55,7 @@ def check(root=ROOT):
     require(market['name'] == 'personal-agent-tools', 'marketplace identity')
     entries = {p['name']: p for p in market['plugins']}
     require(set(entries) == {v[0] for v in PACKAGES.values()}, 'marketplace packages')
+    seen_skills = set()
     for folder, (name, version, count) in PACKAGES.items():
         package = root / 'plugins' / folder
         manifest = json.loads((package / 'plugin.json').read_text())
@@ -63,6 +75,12 @@ def check(root=ROOT):
             text = skill.read_text()
             match = re.match(r'---\nname: ([a-z0-9-]+)\ndescription: "([^\n]+)"\n---\n', text)
             require(match is not None and match[1] == skill.parent.name, 'frontmatter: ' + str(skill))
+            require(match[1] not in seen_skills, 'duplicate skill: ' + match[1])
+            seen_skills.add(match[1])
+            for target in re.findall(r'\]\(([^)]+)\)', text):
+                if '://' not in target and not target.startswith('#'):
+                    resolved = (skill.parent / target.split('#')[0]).resolve()
+                    require(resolved.is_relative_to(skill.parent), 'non-portable reference: ' + str(skill))
         for rel in package_files(package):
             require(rel in {'plugin.json', '.codex-plugin/plugin.json', 'README.md', 'CHANGELOG.md', 'LICENSE'} or rel.startswith('skills/'), 'unexpected package component: ' + rel)
         require('Permission is hereby granted' in (package / 'LICENSE').read_text(), 'MIT text: ' + name)
@@ -82,4 +100,4 @@ def check(root=ROOT):
 
 
 if __name__ == '__main__':
-    print(f'OK: {len(check())} source files; 2 packages; 13 skills; private-data pattern scan.')
+    print(f'OK: {len(check())} source files; 2 packages; {sum(info[2] for info in PACKAGES.values())} skills; private-data pattern scan.')
