@@ -22,7 +22,7 @@ def package_files(package):
 PRIVATE_MARKERS = re.compile(
     r'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|'
     r'AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{12,}|'
-    r'(?i:https?://[^/\s]*?(?:\.internal|\.corp|\.local)(?:[:/\s]|$)|'
+    r'(?i:https?://[^/?#\s]*?\.(?:internal|corp|local)\.?(?![\w.-])|'
     r'https?://[^/\s:@]+:[^/\s@]+@|[a-z]:\\Users\\[^\\\s]+|'
     r'bearer\s+[a-z0-9._~-]{20,}|sk-[a-z0-9_-]{20,})'
 )
@@ -33,7 +33,7 @@ def check(root=ROOT):
     files = []
     for p in root.rglob('*'):
         rel = p.relative_to(root)
-        if any(x in {'.git', 'dist', '__pycache__'} for x in rel.parts):
+        if rel.parts[0] in {'.git', 'dist'} or (rel.parts[0] != 'plugins' and '__pycache__' in rel.parts):
             continue
         require(not p.is_symlink(), 'symlink: ' + str(rel))
         if not p.is_file():

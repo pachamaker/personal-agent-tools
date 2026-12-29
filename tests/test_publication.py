@@ -64,6 +64,22 @@ class PublicationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'possible private data'):
                     check(self.root)
 
+    def test_private_host_boundaries(self):
+        for suffix in ('internal)', 'corp?key=a', 'local#anchor', 'INTERNAL:443', 'corp./help'):
+            with self.subTest(suffix=suffix):
+                (self.root / 'example.md').write_text('[x]' + '(https://' + 'service.' + suffix)
+                with self.assertRaisesRegex(ValueError, 'possible private data'):
+                    check(self.root)
+        (self.root / 'example.md').write_text('https://' + 'service.internal.example/help')
+        check(self.root)
+
+    def test_private_data_in_nested_dist_rejected(self):
+        nested = self.root / 'plugins/personal-agent-kit/skills/personal-writing/dist'
+        nested.mkdir()
+        (nested / 'notes.md').write_text('private' + '@' + 'example.invalid')
+        with self.assertRaisesRegex(ValueError, 'possible private data'):
+            check(self.root)
+
     def test_source_only_skill_dependency_rejected(self):
         skill = self.root / 'plugins/personal-agent-kit/skills/personal-writing/SKILL.md'
         skill.write_text(skill.read_text() + '\n[notes]' + '(../../README.md)\n')
