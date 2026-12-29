@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "personal-agent-kit",
-  "version": "0.3.0",
-  "description": "Twelve reusable workflows for software projects: architecture, debugging, development, reviews, verification and handoff.",
+  "version": "0.4.0",
+  "description": "32 portable workflows for engineering, product discovery, research, writing and design.",
   "author": {
     "name": "Personal Agent Tools contributors"
   },
@@ -11,8 +11,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Personal Agent Kit",
-        "shortDescription": "12 навыков для разработки ПО",
-        "longDescription": "12 навыков для разработки ПО. Для ui-prototype отдельно установите роль ui-prototype-designer из integrations/codex/agents. Без MCP и hooks.",
+        "shortDescription": "32 навыка для разработки, исследований, дизайна и текстов",
+        "longDescription": "32 навыка для разработки, исследований, дизайна и текстов. Для ui-prototype отдельно установите роль ui-prototype-designer из integrations/codex/agents. Без MCP и hooks.",
         "category": "Productivity",
         "capabilities": [
           "Instructions"

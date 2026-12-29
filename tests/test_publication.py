@@ -55,6 +55,48 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'possible private data'):
             check(self.root)
 
+    def test_private_markers_rejected(self):
+        for value in ('ghp_' + 'X' * 36, 'github_pat_' + 'X' * 30,
+                      'https://' + 'service.internal/path', 'sk-proj-' + 'a' * 24,
+                      'https://' + 'user:pass' + '@' + 'example.invalid/'):
+            with self.subTest(prefix=value[:4]):
+                (self.root / 'example.md').write_text(value)
+                with self.assertRaisesRegex(ValueError, 'possible private data'):
+                    check(self.root)
+
+    def test_private_host_boundaries(self):
+        for suffix in ('internal)', 'corp?key=a', 'local#anchor', 'INTERNAL:443', 'corp./help'):
+            with self.subTest(suffix=suffix):
+                (self.root / 'example.md').write_text('[x]' + '(https://' + 'service.' + suffix)
+                with self.assertRaisesRegex(ValueError, 'possible private data'):
+                    check(self.root)
+        (self.root / 'example.md').write_text('https://' + 'service.internal.example/help')
+        check(self.root)
+
+    def test_private_data_in_nested_dist_rejected(self):
+        nested = self.root / 'plugins/personal-agent-kit/skills/personal-writing/dist'
+        nested.mkdir()
+        (nested / 'notes.md').write_text('private' + '@' + 'example.invalid')
+        with self.assertRaisesRegex(ValueError, 'possible private data'):
+            check(self.root)
+
+    def test_source_only_skill_dependency_rejected(self):
+        skill = self.root / 'plugins/personal-agent-kit/skills/personal-writing/SKILL.md'
+        skill.write_text(skill.read_text() + '\n[notes]' + '(../../README.md)\n')
+        with self.assertRaisesRegex(ValueError, 'non-portable reference'):
+            check(self.root)
+
+    def test_archived_skills_match_source_bytes(self):
+        build(self.root)
+        for archive in (self.root / 'dist').glob('*.zip'):
+            with zipfile.ZipFile(archive) as z:
+                plugin = json.loads(z.read('plugin.json'))
+                package = self.root / 'plugins' / plugin['name']
+                expected = {p.relative_to(package).as_posix(): p.read_bytes()
+                            for p in (package / 'skills').rglob('*') if p.is_file()}
+                actual = {name: z.read(name) for name in z.namelist() if name.startswith('skills/')}
+                self.assertEqual(expected, actual)
+
     def test_marketplace_escape_rejected(self):
         path = self.root / '.agents/plugins/marketplace.json'
         data = json.loads(path.read_text())
