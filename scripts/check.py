@@ -25,6 +25,12 @@ def package_files(package):
 
 def check(root=ROOT):
     root = root.resolve()
+    # Report missing roles before checking documentation links to their files.
+    roles = root / 'integrations/codex/agents'
+    required = {'ui-prototype-designer', 'readiness-reviewer', 'technical-writer',
+                'senior-architect-adr', 'senior-dev-planner',
+                'evidence-auditor', 'regression-reviewer'}
+    require({p.stem for p in roles.glob('*.toml')} == required, 'role inventory')
     files = []
     for p in root.rglob('*'):
         rel = p.relative_to(root)
@@ -79,11 +85,6 @@ def check(root=ROOT):
         for rel in package_files(package):
             require(rel in {'plugin.json', '.codex-plugin/plugin.json', 'README.md', 'CHANGELOG.md', 'LICENSE'} or rel.startswith('skills/'), 'unexpected package component: ' + rel)
         require('Permission is hereby granted' in (package / 'LICENSE').read_text(), 'MIT text: ' + name)
-    roles = root / 'integrations/codex/agents'
-    required = {'ui-prototype-designer', 'readiness-reviewer', 'technical-writer',
-                'senior-architect-adr', 'senior-dev-planner',
-                'evidence-auditor', 'regression-reviewer'}
-    require({p.stem for p in roles.glob('*.toml')} == required, 'role inventory')
     for path in roles.glob('*.toml'):
         role_text = path.read_text()
         # This role intentionally uses only two JSON-compatible TOML strings and
