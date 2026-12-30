@@ -1,10 +1,12 @@
 # Consigliere · 3.10.0
 
+[Главная](../../README.md) · [Плагины](../README.md) · [История версий](CHANGELOG.md) · [Основной навык](skills/consigliere/SKILL.md)
+
 Свободный диалог о мысли, сомнении или решении. Нет обязательного меню тем. Уточнение и критика — по ситуации, настоящий Council — только по явному запросу.
 
 Примеры: «Начать», «Помоги понять, почему я откладываю эту идею», «Проверь мою логику», «Созови реальный Council: …». Для Council сохранены finance, future, parenting, inner, purchase, premortem, пять участников, отдельный арбитр и 2/4/6 раундов. Изоляция контекстов не доказывает независимость моделей или истинность вывода.
 
-Установка: [корневой README](../../README.md). Идентификатор пакета и навыка — `consigliere`. Прежняя команда `$personal-council` заменена на `$consigliere`; обращение Personal Council остаётся текстовым алиасом. Без MCP и автоматической памяти. Настройки памяти платформы пакет не меняет.
+[Установка через marketplace](../README.md#установка-через-marketplace). Идентификатор пакета и навыка — `consigliere`. Прежняя команда `$personal-council` заменена на `$consigliere`. Обращение Personal Council остаётся текстовым алиасом. Без MCP и автоматической памяти. Настройки памяти платформы пакет не меняет.
 
 [Пять синтетических эталонных диалогов](skills/consigliere/references/dialogues.md) · [Протокол Council](skills/consigliere/references/council.md) · [Профили](skills/consigliere/references/scenarios.md)
 
