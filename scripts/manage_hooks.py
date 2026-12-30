@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 
 SOURCE = Path(__file__).resolve().parents[1] / 'integrations/codex/hooks'
-FILES = ('observe.py',)
+FILES = ('evidence.py', 'observe.py', 'run_check.py')
 EVENTS = ('UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'SubagentStart', 'SubagentStop', 'Stop')
 
 
@@ -222,6 +222,7 @@ def main():
     sub = parser.add_subparsers(dest='action', required=True)
     for action in ('status', 'preview', 'disable'):
         sub.add_parser(action)
+    sub.add_parser('test-command').add_argument('command', nargs=argparse.REMAINDER)
     sub.add_parser('install').add_argument('--accept', required=True)
     sub.add_parser('restore').add_argument('backup')
     args = parser.parse_args()
@@ -233,6 +234,15 @@ def main():
     home = Path(os.environ.get('CODEX_HOME', Path.home() / '.codex'))
     require(home.is_absolute() and home.is_dir(), 'Use an existing absolute CODEX_HOME.')
     manager = Manager(home)
+    if args.action == 'test-command':
+        command = manager.inspect(read(manager.config))[1]
+        require(command and args.command[:1] == ['--'] and len(args.command) > 1,
+                'Install hooks and specify -- PROGRAM [ARGS].')
+        manager.check_bundle(command)
+        runner = Path(shlex.split(command)[-1]).with_name('run_check.py')
+        require(runner.is_file(), 'Update hooks before using test-command.')
+        print(shlex.join([sys.executable, '-I', '-B', str(runner), '--', *args.command[1:]]))
+        return
     if args.action == 'status':
         print(manager.change('status'))
         return
