@@ -38,6 +38,24 @@ class TestScope(Turn):
         self.assertIn('Публикация', self.send('PreToolUse', tool_name='mcp__github__create_pull_request'))
 
 
+    def test_sibling_parent_case_and_move(self):
+        self.start(protected_paths=['keep/item', 'item', 'private dir/item'])
+        for cmd, expected in [('mv keep other', True), ('mv ITEM other', True), ('touch keep/sibling', False),
+                              ("echo hello > 'private dir/item'", True)]:
+            msg = self.send('PreToolUse', tool_name='Bash', tool_input={'command': cmd})
+            self.assertEqual('защищённый' in msg, expected)
+        patch = '*** Begin Patch\n*** Update File: KEEP\n*** Move to: other\n*** End Patch'
+        msg = self.send('PreToolUse', tool_name='apply_patch', tool_input={'command': patch})
+        self.assertIn('защищённый', msg)
+
+    def test_github_publish_and_merge_operations(self):
+        self.start(allow_merge=False, allow_publish=False)
+        for prefix in ('mcp__codex_apps__github_', 'mcp__codex_apps__github__', 'mcp__github__'):
+            for op in ('enable_auto_merge', 'merge_pull_request', 'create_pull_request', 'update_ref'):
+                msg = self.send('PreToolUse', tool_name=prefix + op, tool_input={})
+                self.assertIn('Слияние' if 'merge' in op else 'Публикация', msg)
+
+
 class TestPublication(Turn):
     def prep(self):
         self.git('remote', 'add', 'origin', 'https://github.com/example/project.git')
@@ -68,3 +86,48 @@ class TestPublication(Turn):
     def test_unknown_range_cannot_attest(self):
         self.start()
         self.assertIn('вручную', self.inspect_push())
+
+    def test_global_rewrite_and_hashed_base(self):
+        self.prep()
+        for path in (self.base / 'turns').glob('*.json'):
+            self.assertNotIn(self.head, path.read_text())
+        self.file.write_text('safe content')
+        self.git('commit', '-qam', 'Clean')
+        self.git('config', '--global', 'url.https://github.com/example/other.git.pushInsteadOf',
+                 'https://github.com/example/project.git')
+        self.assertEqual(self.git('remote', 'get-url', '--push', 'origin'), 'https://github.com/example/other.git')
+        self.assertIn('Адрес', self.inspect_push())
+
+    def test_bulleted_commit_message(self):
+        self.prep()
+        self.file.write_text('ok')
+        self.git('commit', '-qam', 'Update\n\n- example' + '@' + 'example.invalid')
+        self.assertIn('личные', self.inspect_push())
+
+    def test_literal_names_with_nonstandard_diff_prefixes(self):
+        self.prep()
+        self.git('config', 'diff.noprefix', 'true')
+        (self.cwd / 'id_rsa').write_text('dummy')
+        self.git('add', 'id_rsa')
+        self.git('commit', '-qm', 'Added')
+        self.assertIn('личные', self.inspect_push())
+
+    def test_long_line_and_large_diff_are_explicitly_incomplete(self):
+        import time
+        self.prep()
+        for data in ('x' * 65536, 'abcd\n' * 260000):
+            self.file.write_text(data)
+            self.git('commit', '-qam', 'Added')
+            start = time.monotonic()
+            self.assertIn('вручную', self.inspect_push())
+            self.assertLess(time.monotonic() - start, 4.9)
+
+    def test_busy_other_session_does_not_hold_lock(self):
+        import fcntl
+        self.prep()
+        first = next((self.base / 'turns').glob('*.lock'))
+        with first.open('r+') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.session = 'other'
+            self.start(allow_publish=False)
+            self.assertIn('Публикация', self.inspect_push())

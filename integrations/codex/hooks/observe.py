@@ -38,14 +38,18 @@ def save(path, state):
     os.replace(f.name, path)
 
 
-def process(event, path):
+def process(event, path, lock):
     name = event['hook_event_name']
     cwd = Path(event['cwd']).resolve(strict=True)
     if name == 'UserPromptSubmit':
         path.unlink(missing_ok=True)
-        for old in BASE.glob('*.json'):
-            if not old.is_symlink() and time.time() - old.stat().st_mtime > 86400:
-                old.unlink(missing_ok=True)
+        for old in BASE.iterdir():
+            try:
+                if (old.suffix in ('.json', '.lock') and not old.is_symlink()
+                        and time.time() - old.stat().st_mtime > 86400):
+                    old.unlink(missing_ok=True)
+            except FileNotFoundError:
+                pass
         state = policy(event['prompt'].splitlines()[0], cwd)
         try:
             initial = evidence.snapshot(cwd, state['protected'])
@@ -65,9 +69,15 @@ def process(event, path):
     else:
         messages = []
     is_test = name in ('PreToolUse', 'PostToolUse') and evidence.test_command(event, state)
-    is_ci = name == 'PostToolUse' and event.get('tool_name', '').endswith('__fetch_commit_workflow_runs')
+    is_ci = name == 'PostToolUse' and evidence.github_operation(event) == 'fetch_commit_workflow_runs'
     is_review = (name in ('SubagentStart', 'SubagentStop') and
                  event.get('agent_type') == 'readiness-reviewer')
+    if name in ('PreToolUse', 'PostToolUse') and evidence.spawning(event) and state.get('review'):
+        is_review = True
+        if 'reviewer' in state or 'spawn' in state:
+            state['overlap'] = True
+        state.pop('spawn', None)
+        state.pop('reviewer', None)
     # Invalidate evidence before parsing potentially incomplete results.
     if is_test:
         state.pop('tested', None)
@@ -75,6 +85,8 @@ def process(event, path):
         state.pop('green', None)
     if is_review:
         state.pop('reviewed', None)
+        if name == 'SubagentStart' and 'reviewer' in state:
+            state['overlap'] = True
     try:
         if state['initial'] and (is_test or is_ci or is_review or name == 'Stop'):
             snap = evidence.snapshot(cwd, state['protected'])
@@ -86,26 +98,74 @@ def process(event, path):
         return messages
     finally:
         if name == 'Stop':
+            if 'spawn' in state:
+                # The client exposes no parent ID on a delayed SubagentStart.
+                # A single bit disables guessing in this session and directory.
+                os.ftruncate(lock.fileno(), 1)
             path.unlink(missing_ok=True)
         elif is_test or is_ci or is_review:
             save(path, state)
+
+
+def route(event, scope, path):
+    """Only a successful parent spawn can claim a different child turn."""
+    name = event['hook_event_name']
+    if (name not in ('SubagentStart', 'SubagentStop') or
+            event.get('agent_type') != 'readiness-reviewer'):
+        return path
+    key = evidence.child(event)
+    candidates = []
+    for candidate in BASE.glob(scope + '-*.json'):
+        if candidate.is_symlink():
+            raise ValueError
+        state = json.loads(candidate.read_bytes())
+        if not state.get('review'):
+            continue
+        if name == 'SubagentStop':
+            if state.get('reviewer', [None])[0] == key:
+                candidates.append((candidate, state))
+        elif candidate == path or ('spawn' in state and 0 <= time.time() - state['spawn'][1] < 30):
+            candidates.append((candidate, state))
+    if len(candidates) == 1:
+        return candidates[0][0]
+    # Do not let a later event resolve an already ambiguous assignment.
+    if name == 'SubagentStart':
+        for candidate, state in candidates:
+            state.pop('spawn', None)
+            state.pop('reviewed', None)
+            save(candidate, state)
+    return None
 
 
 def observe(event):
     name = event.get('hook_event_name')
     if not name or (name == 'UserPromptSubmit' and not event.get('prompt', '').startswith(PREFIX)):
         return []
-    key = ''.join(evidence.token(event.get(k)) for k in ('session_id', 'turn_id', 'cwd'))
-    # Hash the combined identifiers to keep the filename short. No transcripts.
-    path = BASE / (evidence.token(key) + '.json')
-    if name != 'UserPromptSubmit' and not path.exists():
+    scope = evidence.token(evidence.token(event['session_id']) + evidence.token(event['cwd']))
+    path = BASE / (scope + '-' + evidence.token(event['turn_id']) + '.json')
+    child = name in ('SubagentStart', 'SubagentStop') and event.get('agent_type') == 'readiness-reviewer'
+    if not path.exists() and name != 'UserPromptSubmit' and not (child and BASE.exists()):
         return []
     BASE.mkdir(mode=0o700, exist_ok=True)
     if BASE.is_symlink() or BASE.stat().st_mode & 0o077:
         raise ValueError
-    with os.fdopen(os.open(BASE / 'lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        return process(event, path)
+    # Serialize routing only within this session and directory. Bounded wait.
+    lock_path = BASE / (scope + '.lock')
+    with os.fdopen(os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+') as lock:
+        deadline = time.monotonic() + 0.6
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise ValueError
+                time.sleep(0.01)
+        os.utime(lock.fileno())
+        target = route(event, scope, path)
+        if name == 'SubagentStart' and target != path and os.fstat(lock.fileno()).st_size:
+            return []
+        return process(event, target, lock) if target else []
 
 
 def main():

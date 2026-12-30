@@ -11,4 +11,4 @@ PRIVATE_MARKERS = re.compile(
 )
 
 
-PERSONAL = re.compile(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|/(?:Users|home)/[^\s]+|sk-[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|pluginrel_[a-z0-9]+|plugins_[a-z0-9]{20,}')
+PERSONAL = re.compile(r'(?<![\w.+-])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|/(?:Users|home)/[^\s]+|sk-[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|pluginrel_[a-z0-9]+|plugins_[a-z0-9]{20,}')
