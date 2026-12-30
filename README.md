@@ -21,7 +21,7 @@
 
 Версии в таблице относятся к исходникам. Команды для v0.5.0 ниже устанавливают Kit 0.5.0 и Consigliere 3.10.0. Для проверки текущих исходников в отдельном профиле из корня этой копии выполните `codex plugin marketplace add .`, затем `codex plugin add personal-agent-kit@personal-agent-tools`. [Роли и выбор сценария](integrations/codex/README.md) поставляются отдельно.
 
-[Установка и откат hooks Codex](integrations/codex/hooks/README.md) выполняются отдельно после просмотра исполняемого кода.
+Для hooks Codex выберите [обновление вместе с harness](integrations/codex/updates.md#автоматическое-обновление-hooks) или [отдельную установку](integrations/codex/hooks/README.md). Подключение исполняемого кода требует явного выбора.
 
 ## Автоматические обновления
 

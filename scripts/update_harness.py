@@ -1,5 +1,6 @@
 """Opt-in local Codex updates from a trusted public GitHub repository (POSIX, 3.11+)."""
 import argparse
+from contextlib import ExitStack
 import fcntl
 import hashlib
 import json
@@ -16,6 +17,7 @@ import tomllib
 import urllib.request
 
 from check_duplicates import catalog, duplicates
+import manage_hooks as hooks
 
 ADVISORS = ('alignment', 'consigliere', 'continuity', 'decision-review', 'reflection')
 MARKET = 'harness-releases'
@@ -41,7 +43,7 @@ def latest(repo):
     return tag
 
 
-def fetch(repo, tag, tmp, *, core=False, core_only=False):
+def fetch(repo, tag, tmp, *, core=False, core_only=False, with_hooks=False):
     require(re.fullmatch(r'[\w-]+/[\w.-]+', repo) and '..' not in repo
             and re.fullmatch('v' + VERSION, tag), 'invalid release reference')
     # Read selected Git blobs without checking out or running release scripts.
@@ -62,6 +64,9 @@ def fetch(repo, tag, tmp, *, core=False, core_only=False):
         paths = []
     if core or core_only:
         paths.append('integrations/codex/core')
+    hook_path = 'integrations/codex/hooks'
+    if with_hooks:
+        paths.append(hook_path)
     for row in run('ls-tree', '-r', commit, *paths).decode().splitlines():
         meta, name = row.split('\t')
         if name.startswith('plugins/consigliere/skills/wishlist/'):
@@ -69,8 +74,15 @@ def fetch(repo, tag, tmp, *, core=False, core_only=False):
         require(meta.startswith('100644 blob ') and re.fullmatch(r'[\w./-]+', name)
                 and '..' not in name and not name.startswith('/'), 'unsafe source')
         p = root / name
-        require(p.name == 'LICENSE' or p.suffix in ('.md', '.yaml', '.json', '.toml'),
-                'unexpected source type')
+        if with_hooks and name.startswith(hook_path + '/'):
+            if name == hook_path + '/README.md':
+                continue
+            require(name in {hook_path + '/' + f for f in hooks.FILES}
+                    and int(run('cat-file', '-s', meta.split()[2])) <= 1024 * 1024,
+                    'unexpected hook source, review updater compatibility')
+        else:
+            require(p.name == 'LICENSE' or p.suffix in ('.md', '.yaml', '.json', '.toml'),
+                    'unexpected source type')
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(run('cat-file', 'blob', meta.split()[2]))
     return root, commit
@@ -120,6 +132,7 @@ class Profile:
     def __init__(self, home):
         self.home = home.resolve()
         self.base = self.home / 'harness-releases'
+        self.hooks = hooks.Manager(self.home)
         self.config = self.home / 'config.toml'
         self.state = self.base / 'installed.json'
         self.pending = self.base / 'pending.json'
@@ -137,11 +150,23 @@ class Profile:
         journal = load(self.pending)
         backup = self.base / 'backups' / journal['id']
         conflicts = []
+        displaced_edit = False
         for key, before, after in reversed(journal['entries'][:journal['started']]):
             path = self.home / key
             moved = backup / 'moved' / key
             rejected = backup / 'rejected' / key
             current = digest(path)
+            if path == self.hooks.config:
+                # A crash can occur after exchanging files but before checking the
+                # displaced bytes, in either direction. A staged file is also valid.
+                expected = (None, before, after)
+                previous = digest(backup / 'rollback-displaced.json')
+                displaced_edit = (previous not in expected or
+                                  digest(backup / 'displaced.json') not in expected)
+                if previous not in expected and current != before:
+                    # A second rollback must not replace the only copy of an edit.
+                    conflicts.append(key)
+                    continue
             if current == before:
                 continue
             # A concurrent edit can leave the new pointer in AGENTS.md.
@@ -156,6 +181,15 @@ class Profile:
             saved = backup / 'original' / key
             if before is not None:
                 require(digest(saved) == before, 'backup mismatch')
+            if path == self.hooks.config:
+                data = hooks.read(path)
+                if hooks.checksum(data) != after:
+                    conflicts.append(key)
+                    continue
+                # An I/O error is retryable. Keep pending.json until recovery finishes.
+                self.hooks.replace(data, saved.read_bytes() if before else None,
+                                   backup / 'rollback-displaced.json')
+                continue
             if current is not None and path.is_dir():
                 rejected.parent.mkdir(parents=True, exist_ok=True)
                 path.rename(rejected)
@@ -167,9 +201,14 @@ class Profile:
                     moved.rename(path)
                 else:
                     write(path, saved.read_bytes())
-        if conflicts:
-            write(backup / 'conflicts.json', conflicts)
+        if conflicts or displaced_edit:
+            affected = set(conflicts)
+            if displaced_edit:
+                affected.add('hooks.json')
+            write(backup / 'conflicts.json', sorted(affected))
+        require('hooks.json' not in conflicts, 'Concurrent hook change. Resolve backup ' + backup.name)
         self.pending.unlink()
+        require(not displaced_edit, 'Concurrent hook edit preserved. Inspect backup ' + backup.name)
         require(not conflicts, 'local edits retained, inspect backup conflicts')
 
     def apply(self, changes, verify):
@@ -200,7 +239,11 @@ class Profile:
                 require(digest(path) == before, 'concurrent local change')
                 journal['started'] += 1
                 write(self.pending, journal)
-                if src and src.is_file():
+                if path == self.hooks.config:
+                    data = hooks.read(path)
+                    require(hooks.checksum(data) == before, 'concurrent hook change')
+                    self.hooks.replace(data, src.read_bytes(), backup / 'displaced.json')
+                elif src and src.is_file():
                     write(path, src.read_bytes())
                 else:
                     if path.exists():
@@ -300,6 +343,57 @@ class Profile:
         changes[path] = before, candidate
         return digest(staged)
 
+    def stage_hooks(self, root, state, tmp, changes, accept=None):
+        source = root / 'integrations/codex/hooks'
+        key, _ = hooks.bundle(source)
+        before = hooks.read(self.hooks.config)
+        _, current = self.hooks.inspect(before)
+        if 'hook_id' in state:
+            require(current == self.hooks.command(state['hook_id']), 'managed hooks changed')
+        else:
+            require(accept == key, 'Review the release and pass its hook preview ID.')
+            require(not current or current == self.hooks.command(key),
+                    'Different standalone hooks registered. Review before switching.')
+        after = self.hooks.prepare(before, key, source)
+        if after != before:
+            candidate = tmp / 'hooks.json'
+            write(candidate, after)
+            changes[self.hooks.config] = hooks.checksum(before), candidate
+        return key
+
+    def toggle_hooks(self, state, tmp, accept):
+        changes = {}
+        new = state.copy()
+        if accept is not None:
+            require('hook_id' not in state, 'hooks already enabled')
+            self.verify(state)
+            root, commit = fetch(state['repo'], state['tag'], tmp, core_only=True, with_hooks=True)
+            require(commit == state['commit'], 'installed tag moved')
+            new['hook_id'] = self.stage_hooks(root, state, tmp, changes, accept)
+        else:
+            require('hook_id' in state, 'hooks not managed')
+            before = hooks.read(self.hooks.config)
+            config, current = self.hooks.inspect(before)
+            require(current == self.hooks.command(new.pop('hook_id')), 'managed hooks changed')
+            candidate = tmp / 'hooks.json'
+            write(candidate, hooks.encode(config))
+            changes[self.hooks.config] = hooks.checksum(before), candidate
+        candidate = tmp / 'installed.json'
+        write(candidate, new)
+        changes[self.state] = digest(self.state), candidate
+
+        def verify_toggle():
+            require(load(self.state) == new, 'hook state changed during registration')
+            if accept is not None:
+                self.verify(new)
+            else:
+                # A missing project or offline Codex must not prevent opting out.
+                require(hooks.read(self.hooks.config) == hooks.encode(config),
+                        'hook configuration changed during removal')
+
+        self.apply(changes, verify_toggle)
+        return new
+
     def verify(self, state):
         if 'core' in state['parts']:
             self.verify_core(state)
@@ -310,12 +404,19 @@ class Profile:
             require(cwd.is_dir(), 'project directory unavailable')
             data = catalog(cwd)
             require(not duplicates(data, cwd), 'duplicate enabled skills')
+            if 'hook_id' in state:
+                self.hooks.check_catalog(catalog(cwd, hooks=True), cwd, state['hook_id'])
             active = {s['name']: s['path'] for s in data[0]['skills'] if s['enabled']}
             for name, key in state['skills'].items():
                 require(active.get(name) == str(self.home / key / 'SKILL.md'), 'wrong skill source')
         if 'roles' in state['parts']:
             names = [tomllib.loads(p.read_text())['name'] for p in (self.home / 'agents').glob('*.toml')]
             require(len(names) == len(set(names)), 'duplicate role')
+        if 'hook_id' in state:
+            self.hooks.check_inline()
+            _, command = self.hooks.inspect(hooks.read(self.hooks.config))
+            require(command == self.hooks.command(state['hook_id']), 'managed hooks changed')
+            self.hooks.check_bundle(command)
 
     def configure(self, state, tmp, changes, first=False):
         if 'advisor' not in state['parts']:
@@ -400,16 +501,17 @@ class Profile:
         require(targets or 'core' in state['parts'], 'empty selection')
         return targets, skills
 
-    def install(self, state, tag, tmp):
+    def install(self, state, tag, tmp, accept=None):
         first = 'tag' not in state
         old = state.get('files', {})
+        options = {}
         if 'core' in state['parts']:
-            root, commit = fetch(state['repo'], tag, tmp, core=True,
-                                 core_only=set(state['parts']) == {'core'})
-            if tag == state.get('tag'):
-                require(commit == state['commit'], 'installed tag moved')
-        else:
-            root, commit = fetch(state['repo'], tag, tmp)
+            options.update(core=True, core_only=set(state['parts']) == {'core'})
+        if 'hook_id' in state or accept is not None:
+            options['with_hooks'] = True
+        root, commit = fetch(state['repo'], tag, tmp, **options)
+        if tag == state.get('tag'):
+            require(commit == state['commit'], 'installed tag moved')
         targets, skills = self.layout(root, state, tmp)
         files = {self.relative(p): digest(src) for p, src in targets.items()}
         changes = {}
@@ -429,6 +531,8 @@ class Profile:
         new = dict(state, files=files, skills=skills, tag=tag, commit=commit)
         if 'core' in state['parts']:
             new['core_hashes'] = self.stage_core(root, state, tag, tmp, changes)
+        if options.get('with_hooks'):
+            new['hook_id'] = self.stage_hooks(root, state, tmp, changes, accept)
         candidate = tmp / 'installed.json'
         write(candidate, new)
         changes[self.state] = digest(self.state), candidate
@@ -463,9 +567,15 @@ class Profile:
         if args.command == 'launchd':
             self.launch_agent()
             return
-        with (self.base / 'lock').open('a') as lock, tempfile.TemporaryDirectory(dir=self.base) as td:
+        with (self.base / 'lock').open('a') as lock, ExitStack() as stack:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            tmp = Path(td)
+            tmp = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=self.base)))
+            accept = getattr(args, 'auto_hooks', None) if args.command == 'init' else None
+            # Same lock as the standalone installer, also during crash recovery.
+            if (accept is not None or args.command in ('enable-hooks', 'disable-hooks')
+                    or (self.pending.exists() and any(e[0] == 'hooks.json' for e in load(self.pending)['entries']))
+                    or (self.state.exists() and 'hook_id' in load(self.state))):
+                stack.enter_context(self.hooks.lock())
             self.restore()
             if args.command == 'init':
                 require(not self.state.exists(), 'already initialized')
@@ -473,13 +583,15 @@ class Profile:
                         and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', args.secondary)), 'invalid secondary')
                 projects = [str(p.resolve(strict=True)) for p in (args.project or [Path.cwd()])]
                 state = dict(repo=args.repo, parts=args.parts, projects=projects, secondary=args.secondary)
-                state = self.install(state, latest(args.repo), tmp)
+                state = self.install(state, latest(args.repo), tmp, accept)
             else:
                 state = load(self.state)
                 if args.command == 'compare-core':
                     self.compare_core(state, tmp)
                     return
-                if args.command == 'enable-core':
+                if args.command in ('enable-hooks', 'disable-hooks'):
+                    state = self.toggle_hooks(state, tmp, args.accept if args.command == 'enable-hooks' else None)
+                elif args.command == 'enable-core':
                     require('core' not in state['parts'], 'core already enabled')
                     self.verify(state)
                     state = dict(state, parts=[*state['parts'], 'core'])
@@ -500,6 +612,8 @@ class Profile:
                         state = self.install(state, tag, tmp)
                     stamp.touch()
             print(state['tag'], 'OK', len(state['skills']), 'managed skills')
+            if 'hook_id' in state:
+                print('Registered hooks:', state['hook_id'], 'Check trust with /hooks in a new session.')
 
 
 def main():
@@ -509,6 +623,10 @@ def main():
     init = commands.add_parser('init')
     init.add_argument('--repo', required=True, help='trusted public owner/repository')
     init.add_argument('--parts', nargs='+', choices=['kit', 'roles', 'advisor', 'core'], required=True)
+    init.add_argument('--auto-hooks', metavar='ID', help='accept initial preview ID and track future hook releases')
+    commands.add_parser('enable-hooks', help='track hooks from this and future stable releases').add_argument(
+        '--accept', required=True, metavar='ID')
+    commands.add_parser('disable-hooks')
     init.add_argument('--secondary', help='secondary marketplace ID for Consigliere')
     init.add_argument('--project', type=Path, action='append')
     for command in ('check', 'now', 'auto', 'launchd', 'enable-core', 'compare-core'):
