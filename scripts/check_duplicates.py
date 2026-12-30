@@ -23,17 +23,20 @@ def request(server, number, method, params):
     raise ValueError
 
 
-def catalog(cwd):
+def catalog(cwd, *, hooks=False):
     with subprocess.Popen(['codex', 'app-server'], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           encoding='utf-8') as server:
         timer = Timer(30, server.kill)
         timer.start()
         try:
-            request(server, 1, 'initialize', {
-                'clientInfo': {'name': 'skill_check', 'version': '1'}
-            })
+            hello = {'clientInfo': {'name': 'skill_check', 'version': '1'}}
+            if hooks:
+                hello['capabilities'] = {'experimentalApi': True}
+            request(server, 1, 'initialize', hello)
             server.stdin.write('{"method":"initialized"}\n')
+            if hooks:
+                return request(server, 2, 'hooks/list', {'cwds': [str(cwd)]})['data']
             return request(server, 2, 'skills/list', {
                 'cwds': [str(cwd)], 'forceReload': True
             })['data']

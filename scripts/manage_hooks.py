@@ -1,5 +1,6 @@
-"""Install reviewed hooks from this checkout, independently of automatic updates."""
+"""Install reviewed hooks or prepare a registration for the harness updater."""
 import argparse
+from contextlib import contextmanager
 import ctypes
 import fcntl
 import hashlib
@@ -62,6 +63,16 @@ def encode(obj):
     return (json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + '\n').encode()
 
 
+def references_bundle(command):
+    if 'harness-hooks/' in command.casefold():
+        return True
+    try:
+        # Adjacent quoted fragments can spell the very same path.
+        return any('harness-hooks/' in part.casefold() for part in shlex.split(command))
+    except ValueError:
+        return 'harness-hooks' in command.casefold()
+
+
 def bundle(source, names=FILES):
     files = {name: read(source / name) for name in names}
     require(all(files.values()), 'Incomplete hook bundle.')
@@ -83,7 +94,16 @@ class Manager:
         self.config = self.home / 'hooks.json'
         self.base = self.home / 'harness-hooks'
 
+    @contextmanager
+    def lock(self):
+        directory(self.base)
+        fd = os.open(self.base / 'lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, 'r+') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            yield
+
     def command(self, key):
+        require(re.fullmatch('[a-f0-9]{64}', key), 'Invalid hook ID.')
         return shlex.join([sys.executable, '-I', '-B', str(self.base / key / 'observe.py')])
 
     def inspect(self, data):
@@ -100,7 +120,7 @@ class Manager:
                     require(isinstance(item, dict))
                     command = item.get('command', '')
                     require(isinstance(command, str))
-                    if 'harness-hooks/' not in command:
+                    if not references_bundle(command):
                         continue
                     args = shlex.split(command)
                     key = Path(args[-1]).parent.name
@@ -128,7 +148,12 @@ class Manager:
 
     def check_inline(self):
         inline = tomllib.loads((read(self.home / 'config.toml') or b'').decode()).get('hooks', {})
-        require('harness-hooks/' not in str(inline), 'Also registered in config.toml.')
+        for groups in inline.values():
+            if isinstance(groups, list):
+                for group in groups:
+                    for item in group.get('hooks', []):
+                        require(not references_bundle(item.get('command', '')), 'Also registered in config.toml.')
+        require('harness-hooks/' not in str(inline).casefold(), 'Also registered in config.toml.')
 
     def save(self, before, after):
         if before == after:
@@ -138,10 +163,19 @@ class Manager:
             atomic(folder / 'original.json', before)
         atomic(folder / 'manifest.json', encode({
             'before': checksum(before), 'after': checksum(after)}))
-        displaced = folder / 'displaced.json'
+        self.replace(before, after, folder / 'displaced.json')
+        if self.inspect(after)[1]:
+            try:
+                self.check_inline()
+            except (OSError, ValueError) as exc:
+                raise ValueError('Configuration written. Check config.toml and ' + folder.name) from exc
+        return folder.name
+
+    def replace(self, before, after, displaced):
+        """Keep the exact displaced file in the caller's private backup."""
         if after is not None:
             atomic(displaced, after)
-        conflict = 'Concurrent change. Inspect ' + folder.name + ' before retrying.'
+        conflict = 'Concurrent change. Inspect ' + displaced.parent.name + ' before retrying.'
         require(read(self.config) == before, conflict)
         if before is None:
             # Never replace a file created since the check.
@@ -155,12 +189,51 @@ class Manager:
             # Do not overwrite another edit with an automatic rollback.
             require(read(displaced) == before, conflict)
         require(read(self.config) == after, conflict)
-        if self.inspect(after)[1]:
-            try:
-                self.check_inline()
-            except (OSError, ValueError) as exc:
-                raise ValueError('Configuration written. Check config.toml and ' + folder.name) from exc
-        return folder.name
+
+    def prepare(self, before, value, source):
+        """Store immutable code first. Only the caller may switch hooks.json."""
+        config, current = self.inspect(before)
+        key, files = bundle(source)
+        require(key == value, 'Review the source and pass the current preview ID.')
+        self.check_inline()
+        self.check_bundle(current)
+        command = self.command(key)
+        dest = self.base / key
+        for name, data in files.items():
+            compile(data, name, 'exec', dont_inherit=True)
+        if not dest.exists():
+            with tempfile.TemporaryDirectory(dir=self.base) as tmp:
+                staged = Path(tmp) / 'bundle'
+                directory(staged)
+                for name, data in files.items():
+                    atomic(staged / name, data)
+                staged.rename(dest)
+        self.check_bundle(command)
+        if current == command:
+            return before
+        for event in EVENTS:
+            config['hooks'].setdefault(event, []).append(registration(command))
+        return encode(config)
+
+    def check_catalog(self, rows, cwd, key):
+        require(isinstance(rows, list) and len(rows) == 1, 'Missing hooks/list response.')
+        row = rows[0]
+        require(row['cwd'] == str(cwd) and row['errors'] == [] and row['warnings'] == [],
+                'Incomplete hooks/list response.')
+        expected = {name[0].lower() + name[1:] for name in EVENTS}
+        for item in row['hooks']:
+            command = item.get('command')
+            if item['handlerType'] == 'command':
+                require(isinstance(command, str) and command.strip(), 'Missing hook command in Codex.')
+            if not command or not references_bundle(command):
+                continue
+            require(item['eventName'] in expected and command == self.command(key)
+                    and item['handlerType'] == 'command' and item['enabled'] is True
+                    and item['source'] == 'user' and item['sourcePath'] == str(self.config)
+                    and item['timeoutSec'] == 5 and not item.get('matcher') and not item.get('async'),
+                    'Duplicate or conflicting hook in Codex.')
+            expected.remove(item['eventName'])
+        require(not expected, 'Missing harness hook in Codex.')
 
     def change(self, action, value=None, source=SOURCE):
         before = read(self.config)
@@ -185,24 +258,7 @@ class Manager:
             if not current:
                 return 'unchanged'
         elif action == 'install':
-            key, files = bundle(source)
-            require(key == value, 'Review the source and pass the current preview ID.')
-            self.check_inline()
-            self.check_bundle(current)
-            command = self.command(key)
-            dest = self.base / key
-            if not dest.exists():
-                with tempfile.TemporaryDirectory(dir=self.base) as tmp:
-                    staged = Path(tmp) / 'bundle'
-                    directory(staged)
-                    for name, data in files.items():
-                        atomic(staged / name, data)
-                    staged.rename(dest)
-            self.check_bundle(command)
-            if current == command:
-                return 'unchanged'
-            for event in EVENTS:
-                config['hooks'].setdefault(event, []).append(registration(command))
+            return self.save(before, self.prepare(before, value, source))
         else:
             raise ValueError('Unknown action.')
         return self.save(before, encode(config))
@@ -246,14 +302,12 @@ def main():
     if args.action == 'status':
         print(manager.change('status'))
         return
-    directory(manager.base)
-    with os.fdopen(os.open(manager.base / 'lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), 'r+') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with manager.lock():
         print(manager.change(args.action, getattr(args, 'accept', None) or getattr(args, 'backup', None)))
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, OSError, TypeError, IndexError) as error:
+    except (ValueError, OSError, TypeError, IndexError, SyntaxError) as error:
         sys.exit(str(error) if type(error) is ValueError else 'Invalid configuration or file access failure.')
