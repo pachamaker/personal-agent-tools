@@ -7,6 +7,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+if sys.version_info < (3, 11) or sys.platform == 'win32':
+    raise unittest.SkipTest('Hooks need POSIX and Python 3.11+')
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import manage_hooks as hooks
@@ -93,3 +97,76 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(result.stderr, '')
             self.assertNotIn('sentinel', result.stdout)
             self.assertNotIn('decision', json.loads(result.stdout))
+
+    def test_editor_save_before_exchange_is_retained_and_reported(self):
+        swap = hooks.exchange
+        manual = b'{"description":"concurrent"}'
+
+        def interleave(candidate, config):
+            hooks.atomic(config, manual)
+            swap(candidate, config)
+
+        for action in ('install', 'disable', 'restore'):
+            self.file.write_bytes(self.before)
+            backup = self.install() if action != 'install' else None
+            previous = set(self.manager.base.glob('backup-*'))
+            with patch.object(hooks, 'exchange', interleave), self.assertRaisesRegex(ValueError, 'Concurrent'):
+                if action == 'install':
+                    self.install()
+                else:
+                    self.manager.change(action, backup)
+            folder, = set(self.manager.base.glob('backup-*')) - previous
+            self.assertEqual((folder / 'displaced.json').read_bytes(), manual)
+            self.assertTrue((folder / 'original.json').exists())
+
+    def test_first_install_never_overwrites_a_new_file(self):
+        self.file.unlink()
+        link = os.link
+
+        def create_then_link(source, dest):
+            dest.write_bytes(self.before)
+            link(source, dest)
+
+        with patch.object(os, 'link', create_then_link), self.assertRaises(FileExistsError):
+            self.install()
+        self.assertEqual(self.file.read_bytes(), self.before)
+
+    def test_restore_and_status_check_inline_registration(self):
+        self.install()
+        text = self.file.read_bytes()
+        cmd = self.manager.inspect(text)[1]
+        backup = self.manager.change('disable')
+        clean = self.file.read_bytes()
+        (self.manager.home / 'config.toml').write_text(
+            '[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ntype="command"\ncommand=' + json.dumps(cmd))
+        with self.assertRaisesRegex(ValueError, 'config.toml'):
+            self.manager.change('restore', backup)
+        self.assertEqual(self.file.read_bytes(), clean)
+        self.file.write_bytes(text)
+        with self.assertRaisesRegex(ValueError, 'config.toml'):
+            self.manager.change('status')
+
+    def test_interpreter_is_part_of_registration(self):
+        self.install()
+        cmd = self.manager.inspect(self.file.read_bytes())[1]
+        other = shlex.join(['other-python'] + shlex.split(cmd)[1:])
+        data = self.file.read_bytes().replace(json.dumps(cmd).encode(), json.dumps(other).encode())
+        self.file.write_bytes(data)
+        for action in ('status', 'disable', 'install'):
+            with self.assertRaises(ValueError):
+                self.manager.change(action)
+            self.assertEqual(self.file.read_bytes(), data)
+
+    def test_inline_change_during_restore_is_reported_after_write(self):
+        self.install()
+        command = self.manager.inspect(self.file.read_bytes())[1]
+        backup = self.manager.change('disable')
+        swap = hooks.exchange
+
+        def interleave(candidate, config):
+            (self.manager.home / 'config.toml').write_text(
+                '[[hooks.Stop.hooks]]\ntype="command"\ncommand=' + json.dumps(command))
+            swap(candidate, config)
+
+        with patch.object(hooks, 'exchange', interleave), self.assertRaisesRegex(ValueError, 'written'):
+            self.manager.change('restore', backup)

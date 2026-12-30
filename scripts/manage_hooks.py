@@ -1,5 +1,6 @@
 """Install reviewed hooks from this checkout, independently of automatic updates."""
 import argparse
+import ctypes
 import fcntl
 import hashlib
 import json
@@ -41,6 +42,20 @@ def atomic(path, data):
         out.flush()
         os.fsync(out.fileno())
     os.replace(out.name, path)
+
+
+def exchange(left, right):
+    """Atomically keep the exact displaced inode, including concurrent edits."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    paths = (os.fsencode(left), os.fsencode(right))
+    if sys.platform == 'darwin':
+        result = libc.renamex_np(*paths, 2)  # RENAME_SWAP
+    elif sys.platform == 'linux' and hasattr(libc, 'renameat2'):
+        result = libc.renameat2(-100, paths[0], -100, paths[1], 2)  # AT_FDCWD, RENAME_EXCHANGE
+    else:
+        raise ValueError('Atomic exchange unavailable. Configuration unchanged.')
+    if result:
+        raise OSError(ctypes.get_errno(), 'Atomic exchange failed.')
 
 
 def encode(obj):
@@ -91,7 +106,7 @@ class Manager:
                     key = Path(args[-1]).parent.name
                     require(event in EVENTS and event not in managed and
                             re.fullmatch('[a-f0-9]{64}', key) and
-                            args[1:] == ['-I', '-B', str(self.base / key / 'observe.py')] and
+                            command == self.command(key) and
                             group == registration(command), 'Modified or duplicate hook.')
                     managed[event] = command
                     groups.remove(group)
@@ -111,6 +126,10 @@ class Manager:
                     bundle(dest, names)[0] == dest.name,
                     'Installed code changed. Inspect it before enabling.')
 
+    def check_inline(self):
+        inline = tomllib.loads((read(self.home / 'config.toml') or b'').decode()).get('hooks', {})
+        require('harness-hooks/' not in str(inline), 'Also registered in config.toml.')
+
     def save(self, before, after):
         if before == after:
             return 'unchanged'
@@ -119,18 +138,35 @@ class Manager:
             atomic(folder / 'original.json', before)
         atomic(folder / 'manifest.json', encode({
             'before': checksum(before), 'after': checksum(after)}))
-        require(read(self.config) == before, 'Concurrent edit. Retry after inspection.')
-        if after is None:
-            self.config.unlink()
+        displaced = folder / 'displaced.json'
+        if after is not None:
+            atomic(displaced, after)
+        conflict = 'Concurrent change. Inspect ' + folder.name + ' before retrying.'
+        require(read(self.config) == before, conflict)
+        if before is None:
+            # Never replace a file created since the check.
+            os.link(displaced, self.config)
+            displaced.unlink()
         else:
-            atomic(self.config, after)
-        require(read(self.config) == after, 'Configuration changed. Inspect backup.')
+            if after is None:
+                self.config.rename(displaced)
+            else:
+                exchange(displaced, self.config)
+            # Do not overwrite another edit with an automatic rollback.
+            require(read(displaced) == before, conflict)
+        require(read(self.config) == after, conflict)
+        if self.inspect(after)[1]:
+            try:
+                self.check_inline()
+            except (OSError, ValueError) as exc:
+                raise ValueError('Configuration written. Check config.toml and ' + folder.name) from exc
         return folder.name
 
     def change(self, action, value=None, source=SOURCE):
         before = read(self.config)
         config, current = self.inspect(before)
         if action == 'status':
+            self.check_inline()
             self.check_bundle(current)
             return 'registered' if current else 'disabled'
         if action == 'restore':
@@ -140,7 +176,10 @@ class Manager:
             target = read(folder / 'original.json')
             require(info.get('before', '') == checksum(target) and info.get('after', '') == checksum(before),
                     'Backup mismatch or subsequent edit. Restore cancelled.')
-            self.check_bundle(self.inspect(target)[1])
+            wanted = self.inspect(target)[1]
+            if wanted:
+                self.check_inline()
+                self.check_bundle(wanted)
             return self.save(before, target)
         if action == 'disable':
             if not current:
@@ -148,8 +187,8 @@ class Manager:
         elif action == 'install':
             key, files = bundle(source)
             require(key == value, 'Review the source and pass the current preview ID.')
-            inline = tomllib.loads((read(self.home / 'config.toml') or b'').decode()).get('hooks', {})
-            require('harness-hooks/' not in str(inline), 'Also registered in config.toml.')
+            self.check_inline()
+            self.check_bundle(current)
             command = self.command(key)
             dest = self.base / key
             if not dest.exists():
