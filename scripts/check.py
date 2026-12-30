@@ -2,9 +2,14 @@
 """Offline publication checks; Python 3.9+, no third-party dependencies."""
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'integrations/codex/hooks'))
+from harness_privacy import PERSONAL, PRIVATE_MARKERS
+sys.path.pop(0)
+
 PACKAGES = {'consigliere': ('consigliere', '3.10.0', 6),
             'personal-agent-kit': ('personal-agent-kit', '0.8.0', 35)}
 
@@ -16,16 +21,6 @@ def require(ok, message):
 
 def package_files(package):
     return sorted(p.relative_to(package).as_posix() for p in package.rglob('*') if p.is_file())
-
-
-# Scan paths and content. Use synthetic fragments in tests so fixtures can ship.
-PRIVATE_MARKERS = re.compile(
-    r'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|'
-    r'AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{12,}|'
-    r'(?i:https?://[^/?#\s]*?\.(?:internal|corp|local)\.?(?![\w.-])|'
-    r'https?://[^/\s:@]+:[^/\s@]+@|[a-z]:\\Users\\[^\\\s]+|'
-    r'bearer\s+[a-z0-9._~-]{20,}|sk-[a-z0-9_-]{20,})'
-)
 
 
 def check(root=ROOT):
@@ -40,7 +35,7 @@ def check(root=ROOT):
             continue
         require(p.suffix in {'.md', '.json', '.yaml', '.yml', '.py', '.toml'} or p.name in {'LICENSE', '.gitignore'}, 'unexpected file: ' + str(rel))
         text = p.read_text(encoding='utf-8')
-        require(not re.search(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|/(?:Users|home)/[^\s]+|sk-[A-Za-z0-9]{20,}|-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY|pluginrel_[a-z0-9]+|plugins_[a-z0-9]{20,}', text), 'possible private data: ' + str(rel))
+        require(not PERSONAL.search(text), 'possible private data: ' + str(rel))
         require(not PRIVATE_MARKERS.search(rel.as_posix() + '\n' + text), 'possible private data: ' + str(rel))
         if p.suffix == '.json':
             json.loads(text)
