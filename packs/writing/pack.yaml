@@ -1,0 +1,14 @@
+{
+  "name": "writing",
+  "title": "Документация и тексты",
+  "skills": [
+    "personal-writing",
+    "personal-docs"
+  ],
+  "roles": [
+    "technical-writer"
+  ],
+  "plugins": [
+    "humanizer"
+  ]
+}

@@ -1,8 +1,39 @@
 # Personal Agent Tools
 
-Набор для Codex, который помогает пройти путь от постановки задачи до проверки результата. Можно взять один навык для текущего чата, поручить отдельную проверку субагенту или собрать рабочий профиль с общими правилами и автоматическими обновлениями.
+Репозиторий собирает переносимые профили Codex и расширения Claude Code. Выберите готовый профиль или добавьте отдельные наборы к базовому. Исходники и правила установки хранятся вместе.
 
-[Установка плагинов](plugins/README.md) · [Новый Mac](integrations/codex/updates.md#новый-mac) · [Последний релиз](https://github.com/pachamaker/personal-agent-tools/releases/latest) · [GitHub Actions](https://github.com/pachamaker/personal-agent-tools/actions)
+[Каталог 12 наборов](packs/README.md) · [Инструкция для нового Mac](integrations/mac/README.md) · [Claude Code](integrations/claude-code/README.md) · [Добавление компонентов](AGENTS.md)
+
+## Переносимый профиль
+
+Для разработки и запуска собственных продуктов начните с `founder`. Понадобятся Git, Python 3.11+ и Codex CLI. Внешние зависимости скачиваются из GitHub. Для Morning Digest нужны также uv и Python 3.12+.
+
+```sh
+git clone https://github.com/pachamaker/personal-agent-tools.git
+cd personal-agent-tools
+./toolkit list
+./toolkit install --profile founder --dry-run
+```
+
+Просмотрите состав и источники. Для первой установки выполните следующий блок из корня репозитория.
+
+```sh
+./toolkit install --profile founder
+./toolkit doctor
+CODEX_HOME="$HOME/.codex-toolkit/current" codex
+```
+
+Проверка Founder должна показать 45 навыков toolkit, 10 ролей и 17 плагинов. Команда запуска использует отдельный профиль только для этой сессии. Для уже установленного профиля откройте [обновление и откат](integrations/mac/README.md#обновление-и-восстановление).
+
+| Профиль | Для каких задач |
+|---|---|
+| [minimal](profiles/minimal.yaml) | Базовые правила и передача контекста |
+| [developer](profiles/developer.yaml) | Разработка, планирование, проверки, дизайн и документация |
+| [personal](profiles/personal.yaml) | Личные проекты в Things, Consigliere, дайджест и исследования |
+| [founder](profiles/founder.yaml) | Все собственные направления, включая продукт и маркетинг |
+| [full](profiles/full.yaml) | Founder и все 183 роли Agency Agents |
+
+[Сравнение профилей](integrations/mac/README.md#выбор-профиля) · [Последний релиз](https://github.com/pachamaker/personal-agent-tools/releases/latest) · [GitHub Actions](https://github.com/pachamaker/personal-agent-tools/actions)
 
 ## С чего начать
 
@@ -10,15 +41,15 @@
 |---|---|---|
 | Попробовать навык | Установить [Personal Agent Kit](plugins/README.md#установка-через-marketplace) | В новом чате выполнить пример ниже |
 | Обсудить решение | Выбрать [Consigliere](plugins/consigliere/README.md) и [способ установки](plugins/README.md) | Сравнить ответ с [пробным диалогом](evals/consigliere-decisions.md) |
-| Настроить рабочий профиль на macOS или Linux | Выбрать [компоненты обновлятора](integrations/codex/updates.md#первый-запуск) | Выполнить `check`, затем проверить навыки и роли в новом чате |
+| Управлять компонентами через отдельный обновлятор | Выбрать [компоненты обновлятора](integrations/codex/updates.md#первый-запуск) | Выполнить `check`, затем проверить навыки и роли в новом чате |
 | Добавить правила в один проект | Сопоставить [шаблон AGENTS.md](integrations/codex/core/README.md) с правилами проекта | Попросить назвать источник и критерий готовности |
 | Изменить набор | Начать с [руководства по сборке](scripts/README.md) | Пройти [тесты](tests/README.md) и [пробные задания](evals/README.md) |
 
-**Выберите один источник обновлений для каждого компонента.** Marketplace устанавливает плагины. Обновлятор может также вести роли и общие инструкции, сохраняет резервные копии и проверяет дубли. Исполняемые hooks требуют отдельного подключения и доверия в Codex.
+**Выберите один способ установки для каждого компонента.** Команда `./toolkit update` собирает профиль из текущей копии репозитория. Marketplace и ZIP подходят для установки двух самостоятельных пакетов. Скрипт `update_harness.py` ведёт отдельный профиль из стабильных релизов. Не направляйте оба установщика в один каталог.
 
 ## Первая проверка за один запрос
 
-После установки Kit откройте новый чат и отправьте текст целиком.
+Если установлен полный Kit или профиль с набором `quality`, откройте новый чат и отправьте текст целиком.
 
 ```text
 $personal-readiness-check Нужно выпустить версию B.
@@ -32,11 +63,14 @@ $personal-readiness-check Нужно выпустить версию B.
 
 | Раздел | Что внутри |
 |---|---|
+| [Профили](profiles) и [наборы](packs/README.md) | Состав пяти профилей и распределение компонентов |
+| [Перенос на Mac](integrations/mac/README.md) | Установка, диагностика, обновление и откат |
+| [Расширения Claude Code](integrations/claude-code/README.md) | Prompt Enhancer, Self-Critique и Ship Bar |
 | [Плагины](plugins/README.md) | Marketplace, ZIP, версии пакетов, переход со старого имени |
 | ↳ [Personal Agent Kit](plugins/personal-agent-kit/README.md) | 35 навыков для разработки, исследований, продукта, дизайна и текстов |
 | ↳ [Consigliere](plugins/consigliere/README.md) | Диалог, решения, дополнительные сценарии и Council |
 | [Интеграция с Codex](integrations/codex/README.md) | Установка ролей, выбор способа работы, диагностика дублей |
-| ↳ [Роли](integrations/codex/agents/README.md) | Семь субагентов, входные данные и ожидаемые результаты |
+| ↳ [Роли](integrations/codex/agents/README.md) | Семь базовых ролей и [три дополнительные](integrations/mac/roles) для переносимого профиля |
 | ↳ [Общие правила](integrations/codex/core/README.md) | Шаблон проекта и инструкции по типам задач |
 | ↳ [Hooks](integrations/codex/hooks/README.md) | События Codex, предупреждения, проверка доверия |
 | ↳ [Обновления](integrations/codex/updates.md) | Установка, расписание, резервные копии, конфликты и откат |

@@ -1,0 +1,21 @@
+{
+  "name": "quality",
+  "title": "Проверка результата",
+  "skills": [
+    "personal-code-review",
+    "personal-test-plan",
+    "personal-readiness-check",
+    "personal-browser-check",
+    "personal-visual-check"
+  ],
+  "roles": [
+    "personal-reviewer",
+    "regression-reviewer",
+    "readiness-reviewer",
+    "evidence-auditor"
+  ],
+  "plugins": [
+    "code-review",
+    "security-guidance"
+  ]
+}

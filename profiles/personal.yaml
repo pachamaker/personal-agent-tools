@@ -1,0 +1,10 @@
+{
+  "name": "personal",
+  "packs": [
+    "core",
+    "planning",
+    "research",
+    "writing",
+    "personal"
+  ]
+}

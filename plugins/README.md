@@ -2,6 +2,8 @@
 
 [Главная](../README.md) · [Интеграция с Codex](../integrations/codex/README.md) · [Пробные задания](../evals/README.md)
 
+Для восстановления всего окружения используйте [профили Codex](../integrations/mac/README.md). В Founder к 41 навыку двух пакетов добавляются три [отдельных навыка](../integrations/mac/skills) и один навык [Morning Digest](../integrations/mac/morning-digest/skills/assemble-morning-digest/SKILL.md). [Расширения Claude Code](../integrations/claude-code/README.md) устанавливаются отдельно в этом клиенте.
+
 | Пакет | С чего начать | Пример запроса |
 |---|---|---|
 | [Personal Agent Kit](personal-agent-kit/README.md) | Выбрать один из 35 навыков по задаче | `$personal-debugging Почему повторный запрос создаёт вторую запись? Сначала только диагностика.` |

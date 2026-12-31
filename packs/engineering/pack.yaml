@@ -1,0 +1,28 @@
+{
+  "name": "engineering",
+  "title": "Разработка и архитектура",
+  "skills": [
+    "personal-architecture",
+    "personal-feature-work",
+    "personal-debugging",
+    "personal-mobile",
+    "personal-react-dev",
+    "personal-commit-work",
+    "personal-project-bootstrap",
+    "personal-pr-follow-up"
+  ],
+  "roles": [
+    "personal-architect",
+    "senior-architect-adr",
+    "codebase-speed-searcher"
+  ],
+  "plugins": [
+    "context7",
+    "feature-dev",
+    "mcp-server-dev",
+    "mcp-apps"
+  ],
+  "project_only": [
+    "apple-development-principle"
+  ]
+}

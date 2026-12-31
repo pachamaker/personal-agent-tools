@@ -1,0 +1,84 @@
+[
+  {
+    "title": "Как Uber проверяет пользу скиллов для агентов",
+    "summary": "Команда сравнивает результаты на одной задаче со скиллом и без него. Для инженерного руководителя это способ проверить, оправдывает ли конкретный скилл своё место в проекте.",
+    "section": "Engineering & AI",
+    "source_id": "ai_digest",
+    "tags": [
+      "ai_digest",
+      "evals"
+    ],
+    "links": [
+      {
+        "url": "https://www.uber.com/us/en/blog/optimizing-ubers-agent-skills/",
+        "label": "Uber Engineering"
+      }
+    ]
+  },
+  {
+    "title": "Uber проверяет, стоят ли скиллы своего места",
+    "summary": "Teamlead Good Reads пересказывает эксперимент Uber с отключением отдельных скиллов.",
+    "section": "Telegram",
+    "source_id": "telegram-leadgr",
+    "tags": [
+      "telegram",
+      "agent-skills"
+    ],
+    "links": [
+      {
+        "url": "https://t.me/leadgr/2604",
+        "label": "Teamlead Good Reads"
+      },
+      {
+        "url": "https://www.uber.com/us/en/blog/optimizing-ubers-agent-skills/?utm_source=telegram#less-is-sometimes-more-ablation",
+        "label": "Первоисточник"
+      }
+    ]
+  },
+  {
+    "title": "Как проверить поведение агента после рефакторинга",
+    "summary": "Автор Company Brain описывает исполняемый тест из трёх частей: что было в системе, что попросил агент и что должно произойти.",
+    "section": "Telegram",
+    "source_id": "telegram-llm-under-hood",
+    "tags": [
+      "telegram",
+      "тестирование"
+    ],
+    "links": [
+      {
+        "url": "https://t.me/llm_under_hood/1009",
+        "label": "LLM под капотом"
+      }
+    ]
+  },
+  {
+    "title": "Пример 3",
+    "summary": "Тестовая карточка для локальной сборки.",
+    "section": "Web",
+    "source_id": "demo3",
+    "tags": [
+      "demo"
+    ],
+    "links": [
+      {
+        "url": "https://example.org/demo3",
+        "label": "Example 3"
+      }
+    ]
+  },
+  {
+    "title": "Пример 4",
+    "summary": "Тестовая карточка для локальной сборки.",
+    "section": "Web",
+    "source_id": "demo4",
+    "tags": [
+      "demo"
+    ],
+    "links": [
+      {
+        "url": "https://example.org/demo4",
+        "label": "Example 4"
+      }
+    ]
+  }
+]

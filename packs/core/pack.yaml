@@ -1,0 +1,13 @@
+{
+  "name": "core",
+  "title": "Базовые правила и контекст",
+  "skills": [
+    "personal-agent-instructions",
+    "personal-skill-selection",
+    "personal-context-transfer",
+    "personal-session-handoff",
+    "personal-lessons"
+  ],
+  "roles": [],
+  "plugins": []
+}

@@ -1,0 +1,80 @@
+[
+  {
+    "plugin": "frontend-design@claude-plugins-official",
+    "scope": "user",
+    "version": "1.1.1",
+    "revision": "a7ba5b93db0c7c8d17f3f1d25853adca79598a1a"
+  },
+  {
+    "plugin": "feature-dev@claude-plugins-official",
+    "scope": "user",
+    "version": "1.0.1",
+    "revision": "a7ba5b93db0c7c8d17f3f1d25853adca79598a1a"
+  },
+  {
+    "plugin": "superpowers@claude-plugins-official",
+    "scope": "user",
+    "version": "7.0.0",
+    "revision": "bb92a77741419a4ab5f06e711a283343f1ada0c3"
+  },
+  {
+    "plugin": "context7@claude-plugins-official",
+    "scope": "user",
+    "version": "a7ba5b93db0c",
+    "revision": "a7ba5b93db0c7c8d17f3f1d25853adca79598a1a"
+  },
+  {
+    "plugin": "apple-development-principle@pachamaker-apple",
+    "scope": "project",
+    "version": "0.1.2",
+    "revision": "b8430ee4897c66ee45c11f73ac898d1e7ac927c3"
+  },
+  {
+    "plugin": "security-guidance@claude-plugins-official",
+    "scope": "user",
+    "version": "2.0.17",
+    "revision": "a7ba5b93db0c7c8d17f3f1d25853adca79598a1a"
+  },
+  {
+    "plugin": "code-review@claude-plugins-official",
+    "scope": "user",
+    "version": "1.0.1",
+    "revision": "a7ba5b93db0c7c8d17f3f1d25853adca79598a1a"
+  },
+  {
+    "plugin": "chrome-devtools-mcp@claude-plugins-official",
+    "scope": "user",
+    "version": "1.11.0",
+    "revision": "a878bcad39584337e055778353246820deafa7c0"
+  },
+  {
+    "plugin": "ponytail@ponytail",
+    "scope": "user",
+    "version": "4.9.0",
+    "revision": "2ed6c52c9d7e5e56942508591085fd45dea277d3"
+  },
+  {
+    "plugin": "humanizer@humanizer",
+    "scope": "user",
+    "version": "2.11.2",
+    "revision": "e2e92e7b4b8229253ed5c8e81dc65463fdeddda5"
+  },
+  {
+    "plugin": "self-critique@toolkit-devx",
+    "scope": "user",
+    "version": "0.1.0",
+    "source": "integrations/claude-code"
+  },
+  {
+    "plugin": "prompt-enhancer@toolkit-devx",
+    "scope": "user",
+    "version": "0.1.0",
+    "source": "integrations/claude-code"
+  },
+  {
+    "plugin": "ship-bar@toolkit-devx",
+    "scope": "user",
+    "version": "0.1.0",
+    "source": "integrations/claude-code"
+  }
+]

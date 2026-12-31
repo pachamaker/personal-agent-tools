@@ -1,0 +1,13 @@
+{
+  "name": "planning",
+  "title": "Планирование и исполнение",
+  "skills": [
+    "personal-delivery-loop",
+    "personal-briefing",
+    "personal-idea-review"
+  ],
+  "roles": [
+    "senior-dev-planner"
+  ],
+  "plugins": []
+}

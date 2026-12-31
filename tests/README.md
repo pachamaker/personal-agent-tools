@@ -6,6 +6,7 @@
 
 ```sh
 python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s integrations/mac/morning-digest -v
 ```
 
 Для быстрой проверки одного файла используйте его имя в качестве фильтра.
@@ -20,6 +21,8 @@ python3 -m unittest discover -s tests -p 'test_hook_evidence.py' -v
 
 | Изменение | Какие файлы открыть |
 |---|---|
+| Состав профилей, Things, модули Claude и сохранение активной сборки при ошибке | [test_mac_profile.py](test_mac_profile.py) |
+| Дайджест и обработка источников | [test_edition.py](../integrations/mac/morning-digest/test_edition.py), [test_telegram_source.py](../integrations/mac/morning-digest/test_telegram_source.py) |
 | Структура пакета, ссылки, приватные данные и воспроизводимость ZIP | [test_publication.py](test_publication.py) |
 | Проверка версии и публикация релиза | [test_release.py](test_release.py) |
 | Установка, повторное обновление и восстановление | [test_update_harness.py](test_update_harness.py) |
@@ -32,5 +35,19 @@ python3 -m unittest discover -s tests -p 'test_hook_evidence.py' -v
 | Согласованность запросов, критериев, имён навыков и ролей | [test_quality_evals.py](test_quality_evals.py) |
 
 ## Что проверить в клиенте
+
+Пробная установка в изолированном каталоге с Codex CLI. При ошибке цепочка останавливается. Удалять прежний профиль не требуется.
+
+```sh
+root="$(mktemp -d)" &&
+./toolkit --root "$root" install --profile minimal &&
+./toolkit --root "$root" backup &&
+./toolkit --root "$root" install --pack growth &&
+./toolkit --root "$root" doctor &&
+./toolkit --root "$root" rollback --backup &&
+./toolkit --root "$root" doctor
+```
+
+Ожидается 5 активных навыков toolkit в Minimal, 8 после добавления Growth и 5 после отката. Для модулей Claude Code выполните [проверки клиента](../integrations/claude-code/README.md#проверка).
 
 После установки откройте новый чат в отдельном профиле. Сверьте [активные навыки](../integrations/codex/README.md#проверка-дублей), выполните [пробное задание](../evals/README.md) и отдельно проверьте [запуск hooks](../integrations/codex/hooks/README.md#проверка-запуска), если они подключены. Запишите ревизию, клиент, фактическое наблюдение и пропущенные сценарии.

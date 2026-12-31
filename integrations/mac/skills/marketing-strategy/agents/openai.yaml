@@ -1,0 +1,4 @@
+interface:
+  display_name: "Marketing Strategy"
+  short_description: "Исследование продукта и одна проверяемая кампания"
+  default_prompt: "Используй $marketing-strategy: подготовь одну кампанию продвижения моего продукта с источниками, готовым текстом и метрикой."

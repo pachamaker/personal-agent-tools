@@ -39,7 +39,7 @@ def check(root=ROOT):
         require(not p.is_symlink(), 'symlink: ' + str(rel))
         if not p.is_file():
             continue
-        require(p.suffix in {'.md', '.json', '.yaml', '.yml', '.py', '.toml'} or p.name in {'LICENSE', '.gitignore'}, 'unexpected file: ' + str(rel))
+        require(p.suffix in {'.md', '.json', '.yaml', '.yml', '.py', '.toml'} or (rel.parts[:3] == ('integrations', 'claude-code', 'plugins') and p.suffix in {'.tsx', '.ts'}) or p.name in {'LICENSE', '.gitignore'} or rel.as_posix() == 'toolkit' or rel.as_posix() == 'integrations/mac/morning-digest/uv.lock', 'unexpected file: ' + str(rel))
         text = p.read_text(encoding='utf-8')
         require(not PERSONAL.search(text), 'possible private data: ' + str(rel))
         require(not PRIVATE_MARKERS.search(rel.as_posix() + '\n' + text), 'possible private data: ' + str(rel))

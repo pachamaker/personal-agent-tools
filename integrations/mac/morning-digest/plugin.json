@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "morning-digest",
+  "version": "0.1.2",
+  "description": "Собирает локальный черновик «Утреннего выпуска» и хранит реестр источников.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Утренний выпуск",
+        "shortDescription": "Черновики и источники",
+        "longDescription": "Локальная сборка черновика из готовых карточек с объединением ссылок и тегов. Просмотр и добавление источников.",
+        "category": "Productivity",
+        "capabilities": ["Interactive"],
+        "defaultPrompt": "Собери локальный черновик на 2026-12-05 и покажи его источники."
+      }
+    }
+  }
+}

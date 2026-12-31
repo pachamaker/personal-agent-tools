@@ -1,0 +1,12 @@
+{
+  "name": "developer",
+  "packs": [
+    "core",
+    "engineering",
+    "planning",
+    "quality",
+    "design",
+    "writing",
+    "developer-experience"
+  ]
+}

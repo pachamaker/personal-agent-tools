@@ -1,0 +1,13 @@
+{
+  "name": "developer-experience",
+  "title": "Среда разработки",
+  "skills": [],
+  "roles": [],
+  "plugins": [
+    "prompt-enhancer",
+    "self-critique",
+    "ship-bar",
+    "ponytail",
+    "superpowers"
+  ]
+}

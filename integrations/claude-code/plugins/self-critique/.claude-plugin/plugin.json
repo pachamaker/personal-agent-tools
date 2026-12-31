@@ -1,0 +1,9 @@
+{
+  "name": "self-critique",
+  "version": "0.1.0",
+  "description": "/critique reviews Claude's last response in a side pane: verdict, strengths, flaws and one-click fixes",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "pachamaker"
+  }
+}
