@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import tomllib
+import re
+from collections import Counter
 
 ROOT = Path(__file__).resolve().parents[1]
 MAC = ROOT / "integrations/mac"
@@ -26,7 +28,7 @@ def checkout(name, spec, home, mirrors):
         # A local repository is only a transport. Never install its working tree.
         url = str(mirror.resolve())
     else:
-        repo = spec.get("repo") or os.environ[spec["repo_env"]]
+        repo = spec["repo"]
         url = "https://github.com/" + repo + ".git"
     subprocess.run(["git", "init", "-q", str(path)], check=True)
     git = ["git", "-C", str(path)]
@@ -68,100 +70,230 @@ def agency_files(source, spec):
         yield src.stem + ".toml", data
 
 
-def write_roles(home, agency=None):
+DEVX = ROOT / "integrations/claude-code"
+CORE = ROOT / "integrations/codex/core"
+KIT = ROOT / "plugins/personal-agent-kit"
+ROLES = {p.stem: p for d in (ROOT / "integrations/codex/agents", MAC / "roles")
+         for p in d.glob("*.toml")}
+SKILLS = {p.parent.name: p.parent for d in (KIT / "skills", MAC / "skills")
+          for p in d.glob("*/SKILL.md")}
+DEV_PLUGINS = sorted(p.name for p in (DEVX / "plugins").iterdir() if p.is_dir())
+PROFILES = {p.stem: json.loads(p.read_text())["packs"] for p in (ROOT/"profiles").glob("*.yaml")}
+PACKS = {p.parent.name: json.loads(p.read_text()) for p in (ROOT/"packs").glob("*/pack.yaml")}
+
+
+def check_registry():
+    plugins = DEV_PLUGINS + ["consigliere", "morning-digest"]
+    for entry in load("external.json").values():
+        plugins.extend(entry["plugins"])
+    if len(SKILLS) != sum(1 for d in (KIT/"skills",MAC/"skills") for _ in d.glob("*/SKILL.md")):
+        raise ValueError("Duplicate skill directory")
+    if len(ROLES) != sum(1 for d in (ROOT/"integrations/codex/agents",MAC/"roles") for _ in d.glob("*.toml")):
+        raise ValueError("Duplicate role directory")
+    for key, sources in (("skills", SKILLS.keys()), ("roles", ROLES.keys()), ("plugins", plugins)):
+        actual = Counter(x for pack in PACKS.values() for x in pack[key])
+        if actual != Counter(sources):
+            raise ValueError(f"{key}: extra {actual-Counter(sources)}, missing {Counter(sources)-actual}")
+    if set(PROFILES["full"]) != set(PACKS):
+        raise ValueError("Incomplete full profile")
+    for profile, packs in PROFILES.items():
+        if not packs or packs[0] != "core" or set(packs)-PACKS.keys() or len(set(packs)) != len(packs):
+            raise ValueError(profile)
+    for name, pack in PACKS.items():
+        if name != pack["name"] or not re.fullmatch("[a-z-]+",name):
+            raise ValueError(name)
+
+
+GROUPS = sorted({path.split("/")[0] for path in load("agency/roles.json")["roles"]})
+
+
+def agency_spec(groups):
+    spec = load("agency/roles.json")
+    if groups:
+        spec["roles"] = {p:v for p,v in spec["roles"].items() if p.split("/")[0] in groups}
+    return spec
+
+
+def selection(profile, extra=(), offline=False, groups=()):
+    check_registry()
+    packs = list(dict.fromkeys([*PROFILES[profile], *extra]))
+    plan = {key: sorted(item for name in packs for item in PACKS[name][key])
+            for key in ("skills","roles","plugins")}
+    if offline and (groups or "community" in packs):
+        raise ValueError("Agency Agents requires external dependencies")
+    if offline:
+        plan["plugins"] = [p for p in plan["plugins"] if p in ("morning-digest","consigliere",*DEV_PLUGINS)]
+    all_roles = any(PACKS[p].get("agency") for p in packs)
+    plan.update(profile=profile, packs=packs, offline=offline,
+                groups=[] if all_roles else list(groups), agency=all_roles or bool(groups))
+    return plan
+
+
+def write_roles(home, agency=None, names=None, groups=()):
     target = home / "agents"
     target.mkdir()
-    for folder in (ROOT / "integrations/codex/agents", MAC / "roles"):
-        for p in sorted(folder.glob("*.toml")):
-            with (target / p.name).open("x") as out:
-                out.write(p.read_text())
+    for name in sorted(ROLES if names is None else names):
+        with (target / (name+".toml")).open("x") as out:
+            out.write(ROLES[name].read_text())
     if agency:
-        for name, data in agency_files(agency, load("agency/roles.json")):
+        for name, data in agency_files(agency, agency_spec(groups)):
             with (target / name).open("x") as out:
                 out.write(data)
 
 
-def restore(home, extended, mirrors):
+def selected_markets(plan):
+    chosen = set(plan["plugins"])
+    markets = {"personal-agent-tools":["personal-agent-kit"]}
+    if "consigliere" in chosen:
+        markets["personal-agent-tools"].append("consigliere")
+    if "morning-digest" in chosen:
+        markets["morning-digest-local"] = ["morning-digest"]
+    for k, entries in [("toolkit-devx",DEV_PLUGINS), *[(k,v["plugins"]) for k,v in load("external.json").items()]]:
+        if chosen.intersection(entries):
+            markets[k] = sorted(chosen.intersection(entries))
+    return markets
+
+
+def stage_plugins(home, plan, markets):
+    # Keep marketplace references independent of the original checkout and
+    # preserve the Kit namespace even when only some skills are selected.
+    path = home / "toolkit-sources/personal-agent-tools"
+    manifest = Path(".agents/plugins/marketplace.json")
+    data = json.loads((ROOT / manifest).read_text())
+    data["plugins"] = [p for p in data["plugins"] if p["name"] in markets["personal-agent-tools"]]
+    (path / manifest).parent.mkdir(parents=True)
+    (path / manifest).write_text(json.dumps(data))
+    ignore = shutil.ignore_patterns(".DS_Store", "__pycache__", ".venv", "*.pyc")
+    for name in markets["personal-agent-tools"]:
+        src = ROOT/"plugins"/name
+        def omit(folder, entries):
+            excluded = set(ignore(folder, entries))
+            if Path(folder) == KIT / "skills":
+                excluded.update(set(entries) - set(plan["skills"]))
+            return excluded
+        dest = path/"plugins"/name
+        shutil.copytree(src,dest,ignore=omit)
+        if src == KIT:
+            count = len(list((dest/"skills").glob("*/SKILL.md")))
+            total = len(list((KIT/"skills").glob("*/SKILL.md")))
+            if count != total:
+                for rel in ("plugin.json",".codex-plugin/plugin.json"):
+                    manifest_file = dest/rel
+                    text = manifest_file.read_text().replace(f"{total} portable workflows",f"{count} selected workflows")
+                    text = text.replace(f"{total} навыков",f"Выбрано навыков — {count}")
+                    manifest_file.write_text(text)
+    for name, src in (("morning-digest-local", MAC/"morning-digest"),("toolkit-devx", DEVX)):
+        if name in markets:
+            shutil.copytree(src, path.parent / name, ignore=ignore)
+
+
+def restore(home, extended=False, mirrors=None, *, plan=None):
     if home.exists() or home.is_symlink():
         raise FileExistsError("Choose a new, absent profile directory")
     cli = shutil.which("codex")
     if not cli:
         raise RuntimeError("Codex CLI required")
-    if extended and not (mirrors and (mirrors / "claude-kit").is_dir()) and not os.getenv("TOOLKIT_PRIVATE_REPO"):
-        raise ValueError("Set TOOLKIT_PRIVATE_REPO=owner/repository or supply --mirrors with claude-kit")
-    home.mkdir(mode=0o700, parents=True)
+    home = home.resolve()
+    plan = plan or selection("full" if extended else "founder",offline=not extended)
+    home.mkdir(mode=0o700,parents=True)
+    markets = selected_markets(plan)
+    stage_plugins(home, plan, markets)
     env = dict(os.environ, CODEX_HOME=str(home))
-    markets = BASE.copy()
-    agency = None
-    if extended:
-        agency = checkout("agency-agents", load("agency/roles.json"), home, mirrors)
-        for key, spec in load("external.json").items():
-            markets[key] = (checkout(key, spec, home, mirrors), spec["plugins"])
-    write_roles(home, agency)
-    shutil.copytree(MAC / "skills", home / "skills", ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
-    shutil.copyfile(MAC / "policy.md", home / "AGENTS.md")
-    for market, (path, packages) in markets.items():
-        def plugin(*args):
-            subprocess.run([cli, "plugin", *args], env=env, cwd=home, check=True)
-        plugin("marketplace", "add", str(path))
-        for package in packages:
-            plugin("add", package + "@" + market)
-    # Codex also scans the shared user skill directory outside CODEX_HOME.
-    legacy = Path.home() / ".agents/skills/init-project/SKILL.md"
+    agency = checkout("agency-agents",load("agency/roles.json"),home,mirrors) if plan["agency"] else None
+    write_roles(home, agency, plan["roles"], plan["groups"])
+    for name in plan["skills"]:
+        if SKILLS[name].parent == MAC/"skills":
+            shutil.copytree(SKILLS[name], home/"skills"/name)
+    rules = (MAC/"policy.md").read_text() + "\n" + (CORE/"AGENTS.md").read_text()
+    (home/"AGENTS.md").write_text(rules)
+    for p in CORE.glob("*.md"):
+        if p.name not in ("AGENTS.md","README.md"):
+            shutil.copyfile(p,home/p.name)
+    external = load("external.json")
+    for key, names in markets.items():
+        path = home/"toolkit-sources"/key
+        if key in external:
+            checkout(key,external[key],home,mirrors)
+        subprocess.run([cli,"plugin","marketplace","add",str(path)],env=env,cwd=home,check=True)
+        for name in names:
+            subprocess.run([cli,"plugin","add",name+"@"+key],env=env,cwd=home,check=True)
+    legacy = Path.home()/".agents/skills/init-project/SKILL.md"
     if legacy.is_file():
-        with (home / "config.toml").open("a") as out:
-            out.write('\n[[skills.config]]\npath = ' + json.dumps(str(legacy)) + '\nenabled = false\n')
-    verify(home, extended)
+        with (home/"config.toml").open("a") as out:
+            out.write('\n[[skills.config]]\npath = '+json.dumps(str(legacy))+'\nenabled = false\n')
+    (home/"toolkit.json").write_text(json.dumps(plan,indent=2)+"\n")
+    verify(home)
 
 
-def verify(home, extended):
-    cfg = tomllib.loads((home / "config.toml").read_text())
-    packages = {key: names for key, (_,names) in BASE.items()}
-    roles = {p.name for d in (MAC / "roles", ROOT / "integrations/codex/agents") for p in d.glob("*.toml")}
-    if extended:
-        packages.update({k:v["plugins"] for k,v in load("external.json").items()})
-        roles.update(Path(p).stem + ".toml" for p in load("agency/roles.json")["roles"])
-    for name in roles:
-        role = tomllib.loads((home / "agents" / name).read_text())
-        if not role["developer_instructions"].strip():
+def verify(home, extended=None):
+    home = home.resolve()
+    plan = json.loads((home/"toolkit.json").read_text())
+    if plan != selection(plan["profile"],plan["packs"],plan["offline"],plan.get("groups",[])):
+        raise ValueError("Profile manifest differs from the toolkit")
+    if extended is True and not plan["agency"]:
+        raise ValueError("Expected full installation")
+    cfg = tomllib.loads((home/"config.toml").read_text())
+    markets = selected_markets(plan)
+    expected = set()
+    for name in plan["skills"]:
+        source = SKILLS[name]
+        if source.parent == MAC/"skills":
+            dest = home/"skills"/name
+            expected.add(name)
+        else:
+            dest = home/"toolkit-sources/personal-agent-tools/plugins/personal-agent-kit/skills"/name
+            expected.add("personal-agent-kit:"+name)
+        if (dest/"SKILL.md").read_bytes() != (source/"SKILL.md").read_bytes():
             raise ValueError(name)
-    for market,names in packages.items():
+    roles = {name+".toml":ROLES[name].read_text() for name in plan["roles"]}
+    if plan["agency"]:
+        roles.update(agency_files(home/"toolkit-sources/agency-agents",agency_spec(plan.get("groups",[]))))
+    for name,source in roles.items():
+        content = (home/"agents"/name).read_text()
+        if content != source or not tomllib.loads(content)["developer_instructions"].strip():
+            raise ValueError(name)
+    for market,names in markets.items():
         for name in names:
-            key = name + "@" + market
-            if not cfg["plugins"][key]["enabled"] or not any((home/"plugins/cache"/market/name).glob("*")):
+            key = name+"@"+market
+            cache = home/"plugins/cache"/market/name
+            if not cfg["plugins"][key]["enabled"] or not any(cache.glob("*")):
                 raise ValueError(key)
-    for path in (MAC / "skills").rglob("*"):
-        if path.is_file() and (home / path.relative_to(MAC)).read_bytes() != path.read_bytes():
-            raise ValueError(path.name)
-    for market,(src,names) in BASE.items():
-        for name in names:
-            pkg = src / "plugins" / name if src == ROOT else src
-            version = json.loads((pkg / "plugin.json").read_text())["version"]
-            cache = home / "plugins/cache" / market / name / version
-            for file in (pkg / "skills").glob("*/SKILL.md"):
-                if (cache / file.relative_to(pkg)).read_bytes() != file.read_bytes():
-                    raise ValueError(str(file))
-    from check_duplicates import catalog, duplicates
-    os.environ["CODEX_HOME"] = str(home.resolve())
-    data = catalog(ROOT)
+            if market in BASE:
+                src = ROOT/"plugins"/name if market=="personal-agent-tools" else MAC/"morning-digest"
+                version = json.loads((src/"plugin.json").read_text())["version"]
+                for f in (src/"skills").glob("*/SKILL.md"):
+                    if name=="personal-agent-kit" and f.parent.name not in plan["skills"]:
+                        continue
+                    expected.add(name+":"+f.parent.name)
+                    if (cache/version/f.relative_to(src)).read_bytes()!=f.read_bytes():
+                        raise ValueError(f.name)
+    if __package__:
+        from .check_duplicates import catalog, duplicates
+    else:
+        from check_duplicates import catalog, duplicates
+    previous = os.environ.get("CODEX_HOME")
+    try:
+        os.environ["CODEX_HOME"] = str(home)
+        data = catalog(ROOT)
+    finally:
+        if previous is None:
+            del os.environ["CODEX_HOME"]
+        else:
+            os.environ["CODEX_HOME"] = previous
     conflicts = duplicates(data, ROOT)
-    expected = {p.parent.name for p in (MAC / "skills").glob("*/SKILL.md")}
-    for src, names in BASE.values():
-        for name in names:
-            folder = src / "plugins" / name if src == ROOT else src
-            expected.update(name + ":" + f.parent.name for f in (folder / "skills").glob("*/SKILL.md"))
     active = {s["name"] for s in data[0]["skills"] if s["enabled"]}
-    if expected - active or conflicts:
-        raise ValueError(f"Missing: {sorted(expected - active)}. Duplicates: {sorted(conflicts)}")
-    print("Verified", len(expected), "toolkit skills, no duplicate enabled names")
-    print("Verified",len(roles),"roles and",sum(map(len,packages.values())),"plugins in",home)
+    unexpected = {n for n in active-expected if n.startswith(("personal-agent-kit:", "consigliere:", "morning-digest:"))}
+    if expected-active or unexpected or conflicts or "init-project" in active:
+        raise ValueError(f"Missing: {sorted(expected-active)}, extra: {unexpected}, duplicates: {sorted(conflicts)} or legacy init-project")
+    print("Verified",len(expected),"toolkit skills, no duplicate enabled names")
+    print("Verified",len(roles),"roles and",sum(map(len,markets.values())),"plugins in",home)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("home",type=Path)
-    parser.add_argument("--full",action="store_true",help="Include external plugins and Agency Agents")
-    parser.add_argument("--mirrors",type=Path,help="Local Git mirrors by marketplace name")
+    parser.add_argument("--full",action="store_true")
+    parser.add_argument("--mirrors",type=Path)
     parser.add_argument("--verify",action="store_true")
     args = parser.parse_args()
     home = args.home.expanduser().absolute()

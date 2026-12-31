@@ -27,14 +27,5 @@
     "plugins": [
       "ponytail"
     ]
-  },
-  "claude-kit": {
-    "repo_env": "TOOLKIT_PRIVATE_REPO",
-    "commit": "dd1a4aee0ce5bc530aa8d3451abab9b9ee7710e9",
-    "plugins": [
-      "prompt-enhancer",
-      "self-critique",
-      "ship-bar"
-    ]
   }
 }

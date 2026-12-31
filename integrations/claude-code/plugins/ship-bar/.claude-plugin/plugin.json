@@ -1,0 +1,9 @@
+{
+  "name": "ship-bar",
+  "version": "0.1.0",
+  "description": "Band above the prompt with branch, worktree, uncommitted/unpushed counts and PR state, plus Commit / Push + PR / Merge buttons; keeps Bash from cd-ing out of the worktree.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "pachamaker"
+  }
+}

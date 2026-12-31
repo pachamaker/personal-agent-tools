@@ -1,0 +1,21 @@
+{
+  "name": "toolkit-devx",
+  "owner": { "name": "pachamaker" },
+  "plugins": [
+    {
+      "name": "self-critique",
+      "source": "./plugins/self-critique",
+      "description": "/critique reviews Claude's last response in a side pane: verdict, strengths, flaws and one-click fixes"
+    },
+    {
+      "name": "prompt-enhancer",
+      "source": "./plugins/prompt-enhancer",
+      "description": "Enhance and Send buttons above the prompt: rewrites your draft with fitting skills, project context, questions to ask, and what done looks like"
+    },
+    {
+      "name": "ship-bar",
+      "source": "./plugins/ship-bar",
+      "description": "Band above the prompt with branch, worktree, uncommitted/unpushed counts and PR state, plus Commit / Push + PR / Merge buttons; keeps Bash from cd-ing out of the worktree"
+    }
+  ]
+}

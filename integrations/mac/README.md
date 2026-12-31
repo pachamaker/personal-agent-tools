@@ -1,46 +1,70 @@
-# Восстановление Codex на новом Mac
+# Переносимый профиль Codex
 
-Нужны Git, Python 3.11+, Codex CLI с командами plugin и app-server. Для запуска Morning Digest нужны uv и Python 3.12+. Проверено с Codex CLI 0.180.0. Сохрани этот checkout в постоянном каталоге. Установщик регистрирует локальные пути. Запускай команды из корня проверенной ревизии.
+Для нового Mac нужны Git, Python 3.11+ и Codex CLI с командами plugin и app-server. Для Morning Digest дополнительно нужны uv и Python 3.12+. Проверено с Codex CLI 0.180.0. Скачай нужную ревизию репозитория и запускай команды из её корня. Если системный Python старый, замени ./toolkit на uv run --no-project --python 3.13 python toolkit.
 
-## Новый профиль
-
-Выбери один вариант и укажи ещё не существующий каталог. Для основного профиля нового Mac можно выбрать "$HOME/.codex", если Codex ещё не создавал его. Скрипт отказывается менять существующие каталоги.
-
-Базовый вариант устанавливает три плагина, три отдельных навыка и десять ролей.
+## Первый запуск
 
 ```sh
-python3 scripts/restore_mac.py "$HOME/.codex-toolkit"
-```
-
-Полный вариант включает ещё 14 плагинов и 183 роли. Нужен доступ Git по HTTPS к закрытому marketplace. Укажи owner/repository без токена. При наличии локальных Git-зеркал можно передать --mirrors с каталогами agency-agents, claude-kit, claude-plugins-official, humanizer, ponytail. Вложенные зависимости могут требовать сети. Перед установкой проверь доверие к подключаемым пакетам, особенно к исполняемым hooks.
-
-```sh
-export TOOLKIT_PRIVATE_REPO='owner/repository'
-python3 scripts/restore_mac.py "$HOME/.codex-toolkit" --full
-```
-
-Проверка и запуск из терминала (для базы убери --full):
-
-```sh
-python3 scripts/restore_mac.py "$HOME/.codex-toolkit" --full --verify
-export CODEX_HOME="$HOME/.codex-toolkit"
+./toolkit list
+./toolkit install --profile founder --dry-run
+./toolkit install --profile founder
+./toolkit doctor
+export CODEX_HOME="$HOME/.codex-toolkit/current"
 codex
 ```
 
-Переменная относится к этому терминалу. Для отката верни прежнее значение CODEX_HOME или открой новый терминал. Вход в аккаунт выполняется отдельно. При ошибке сохрани вывод, устрани причину, повтори с другим пустым путём. Для постоянной работы сохрани исходный checkout и каталог toolkit-sources. Для обновления собери соседний профиль из нового checkout, проверь и переключись. Не накладывай update_harness на те же компоненты.
+Переменная задаётся для текущего терминала. Вход в аккаунт выполняется отдельно. Каталог ~/.codex сохраняется без изменений. Для второго профиля используй отдельный корень, например ./toolkit --root "$HOME/.toolkit-dev" install --profile developer. Для дальнейших команд указывай тот же --root. Чтобы вернуться к прежнему профилю, открой новый терминал или восстанови прежнее значение CODEX_HOME.
 
-## Что входит
+## Выбор профиля
 
-- Основной marketplace содержит [Kit и Consigliere](../../plugins/README.md), включая Wishlist. Проверка сверяет файлы и 41 активное имя.
-- Morning Digest — отдельный локальный marketplace с одним навыком и сервером stdio. Исходники и uv.lock находятся в morning-digest. База выпусков и почтовые сессии не входят. Перед первым живым выпуском проверь demo/sources.json и доступ к источникам. Для Telegram используется внешний DataToll. Демонстрационные данные не подтверждают работу живых источников.
-- skills содержит marketing-strategy для кампаний, product-page для текста страниц и init-project для личного Project Kit. Для последнего отдельно нужны доступ к Obsidian и Things и актуальный регламент. Инициализацию репозитория выполняет personal-project-bootstrap. Старая общая копия init-project при наличии отключается только в создаваемом профиле.
-- Семь ролей [основного набора](../codex/agents/README.md) и три дополнительные роли в roles. personal-architect даёт консультацию только для чтения, senior-architect-adr готовит ADR. personal-reviewer проверяет diff, regression-reviewer ищет регрессии. codebase-speed-searcher заново описан как поиск только для чтения.
-- [Файл ревизий](external.json) фиксирует четыре marketplace. Адаптация имён Chrome и источника Ponytail выполняется в новом checkout профиля. У Chrome имя Codex — chrome-devtools, прежнее имя Claude — chrome-devtools-mcp.
-- [Agency Agents](agency/roles.json) восстанавливается из Git по фиксированной ревизии. Для каждого текста проверяется SHA-256 после адаптации названия клиента. [Лицензия MIT](agency/LICENSE) распространяется также на производные роли personal-architect и personal-reviewer.
-- [Правило переноса](policy.md) устанавливается в AGENTS.md нового профиля. Старые настройки, авторизации, базы, история и расписания автоматически не копируются. Встроенные инструменты и облачные подключения зависят от клиента и аккаунта.
-- guards.py — переносимые аналоги двух старых проверок. По умолчанию выключены. Перед отдельным подключением через PreToolUse сверь имена инструментов и пути. Ограничение пути не проверяет существование файла, не защищает другие интерфейсы записи и не заменяет проверку версии.
-- [Claude Code](claude.json) — отдельная опись версий и областей установки. Для восстановления используй marketplace из external.json и [Apple Development Principle](https://github.com/pachamaker/apple-development-principle) только на уровне соответствующего Apple-проекта. Скрипт не настраивает Claude Code.
+| Профиль | Назначение | Навыки toolkit | Роли | Установленные плагины |
+|---|---|---:|---:|---:|
+| minimal | Базовые правила и передача контекста | 5 | 0 | 1 |
+| developer | Разработка, планирование, проверки, дизайн, тексты и среда | 28 | 10 | 15 |
+| personal | Планирование, исследования, тексты и личные процессы | 20 | 2 | 4 |
+| founder | Все собственные направления и внешние плагины | 45 | 10 | 17 |
+| full | Founder со всеми ролями Agency Agents | 45 | 193 | 17 |
+
+Число навыков не включает внешние пакеты. Три расширения интерфейса рассчитаны на [Claude Code](../claude-code/README.md). Их регистрация в Codex не подтверждает доступность кнопок. Перед установкой проверь доверие к внешним пакетам и hooks. Apple Development Principle подключается отдельно только для соответствующего проекта.
+
+## Добавление инструментов
+
+```sh
+./toolkit install --pack growth
+./toolkit install --agency design
+./toolkit check-duplicates
+```
+
+Наборы добавляются к текущему выбору, включая повторные --pack. На пустом корне команда с --pack или --agency начинает с minimal. Без параметров ставится founder. Отдельная роль входит ровно в один набор. Группы Agency Agents перечислены в ./toolkit list. Для всех внешних ролей выбери --pack community.
+
+Флаг --local-only исключает внешние Git-зависимости, сохраняется при обновлениях и несовместим с community. Для установки с внешними зависимостями выбери новый корень. Локальные зеркала можно передать через --mirrors с подкаталогами agency-agents, claude-plugins-official, humanizer, ponytail. Для вложенных зависимостей может понадобиться сеть.
+
+## Обновление и восстановление
+
+```sh
+./toolkit backup
+git pull --ff-only
+./toolkit update
+./toolkit doctor
+./toolkit rollback
+./toolkit rollback --backup
+```
+
+Последние две строки — альтернативные способы отката. Обновление собирает новый каталог из текущего checkout и переключает current после успешной проверки. Если проверка не прошла, продолжай использовать прошлый каталог. Команда rollback возвращает предыдущую сборку, rollback --backup выбирает сохранённую точку. backup закрепляет ссылку на локальный каталог. Это не копия данных для переноса на другой диск. Не удаляй каталоги generations, на которые указывают ссылки. При переключении профиля закрывай старые сеансы. История, пользовательские изменения, пароли, подключённые аккаунты и расписания автоматически между сборками не переносятся.
+
+Отдельный интерфейс python3 scripts/restore_mac.py НОВЫЙ_КАТАЛОГ создаёт автономный профиль founder без внешних зависимостей. С --full он собирает полный профиль. Не запускай update_harness на тех же компонентах.
+
+## Источники и границы
+
+- [Категории](../../packs/README.md) и [профили](../../profiles) определяют состав. Основные [два пакета](../../plugins/README.md) сохраняют исходные пути и ZIP. Для частичного профиля Kit собирается из выбранных навыков, сохраняя пространство имён.
+- Morning Digest содержит сервер stdio и uv.lock. Перед первым живым выпуском проверь demo/sources.json и доступ к источникам. Для Telegram используется внешний DataToll. База выпусков и почтовые сессии не входят.
+- things-project работает только с личными проектами в Things. Для репозиториев есть personal-project-bootstrap. Старая общая копия init-project при наличии отключается только в создаваемом профиле.
+- [Внешние зависимости](external.json) привязаны к ревизиям. Исправление имени Chrome и локальный путь Ponytail применяются только в новом checkout профиля. У Chrome имя Codex — chrome-devtools, прежнее имя Claude — chrome-devtools-mcp.
+- [Agency Agents](agency/roles.json) восстанавливается из Git. Для каждого текста проверяется SHA-256 после адаптации названия клиента. [Лицензия MIT](agency/LICENSE) распространяется также на производные роли personal-architect и personal-reviewer.
+- [Правило переноса](policy.md) устанавливается в AGENTS.md нового профиля. Храни секреты отдельно. Оставляй личные настройки вне публичного репозитория.
+- guards.py — опциональные независимые проверки Things и хранилища заметок. Перед подключением через PreToolUse сверь имена инструментов и пути. Ограничение пути не проверяет существование файла и не заменяет проверку версии.
+- [Опись Claude Code](claude.json) сохраняет области установки. [Apple Development Principle](https://github.com/pachamaker/apple-development-principle) подключается на уровне Apple-проекта. Скрипт не настраивает Claude Code.
 
 ## Проверка после изменений
 
-Запусти python3 scripts/check.py, python3 -m unittest discover -s tests, python3 -m unittest discover -s integrations/mac/morning-digest и python3 scripts/build.py. После сборки проверь новый профиль. CI проверяет локальные тесты без авторизации в закрытом marketplace. Проверка каталога не запускает сторонние сервисы или Council.
+Запусти python3 scripts/check.py, python3 -m unittest discover -s tests, python3 -m unittest discover -s integrations/mac/morning-digest и python3 scripts/build.py. Установи выбранный профиль в чистый корень. Проверка каталога не запускает сторонние сервисы или Council.

@@ -22,7 +22,7 @@ class MacProfileTest(unittest.TestCase):
                  for p in d.glob("*.toml")]
         roles.extend(Path(k).stem for k in spec["roles"])
         self.assertEqual(len(set(roles)), 193)
-        self.assertEqual(sum(len(it["plugins"]) for it in mac.load("external.json").values()), 14)
+        self.assertEqual(sum(len(it["plugins"]) for it in mac.load("external.json").values()), 11)
 
     def test_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -60,3 +60,62 @@ class MacProfileTest(unittest.TestCase):
         for path in ("../Inbox/a", "/Inbox/a", "Inbox/../b", "Other/a"):
             self.assertTrue(denial(dict(tool_name="mcp__obsidian__vault_write", tool_input={"path":path})))
         self.assertIsNone(denial(dict(tool_name="mcp__obsidian__vault_write", tool_input={"path":"Inbox/a"})))
+
+    def test_packs_partition_inventory(self):
+        mac.check_registry()
+        self.assertEqual(len(mac.PACKS), 12)
+        self.assertEqual(set(mac.PROFILES), {"minimal","developer","founder","personal","full"})
+        self.assertEqual(set(mac.PROFILES["founder"]), set(mac.PACKS)-{"community"})
+        self.assertFalse(mac.selection("founder")["agency"])
+        self.assertTrue(mac.selection("full")["agency"])
+        self.assertEqual(mac.selection("minimal")["plugins"], [])
+        self.assertEqual(mac.selection("minimal",["growth"])["skills"].count("product-page"), 1)
+        self.assertNotIn("things-project",mac.selection("developer")["skills"])
+        self.assertIn("things-project",mac.selection("personal")["skills"])
+        self.assertEqual(len(mac.agency_spec(["design"])["roles"]), 8)
+
+    def test_local_mod_sources(self):
+        root = mac.DEVX
+        market = json.loads((root/".claude-plugin/marketplace.json").read_text())
+        self.assertEqual(market["name"],"toolkit-devx")
+        self.assertEqual({p["name"] for p in market["plugins"]},set(mac.DEV_PLUGINS))
+        self.assertNotIn("claude-kit",mac.load("external.json"))
+        for item in market["plugins"]:
+            src = root/item["source"]
+            self.assertEqual(json.loads((src/".claude-plugin/plugin.json").read_text())["name"],item["name"])
+            self.assertTrue((src/"hooks/register.test.tsx").is_file())
+            self.assertTrue((src/"hooks/register.tsx").is_file())
+
+    def test_things_only(self):
+        text = (mac.SKILLS["things-project"]/"SKILL.md").read_text().lower()
+        for banned in ("vault","obsidian","init-project","project kit"):
+            self.assertNotIn(banned,text)
+        self.assertIn("things",text)
+        self.assertIn("repeat",text)
+
+    def test_staged_personal_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            plan = mac.selection("personal")
+            mac.stage_plugins(home,plan,mac.selected_markets(plan))
+            src = home/"toolkit-sources/personal-agent-tools/plugins"
+            self.assertTrue((src/"consigliere/skills/wishlist/SKILL.md").exists())
+            self.assertFalse((src/"personal-agent-kit/skills/personal-debugging").exists())
+            self.assertTrue((src/"personal-agent-kit/skills/personal-research/SKILL.md").exists())
+
+    def test_failed_upgrade_does_not_switch(self):
+        from scripts import toolkit_cli as cli
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/".toolkit-root").touch()
+            home = root/"generations/first"
+            home.mkdir(parents=True)
+            (home/"toolkit.json").write_text(json.dumps(mac.selection("minimal")))
+            cli.point(root,"current",home)
+            args = SimpleNamespace(command="update", root=root, profile=None, pack=[], agency=[],
+                                   local_only=False, dry_run=False, mirrors=None)
+            with patch.object(mac, "restore", side_effect=ValueError("failed")), self.assertRaises(ValueError):
+                cli.run(args)
+            self.assertEqual(cli.active(root),home.resolve())

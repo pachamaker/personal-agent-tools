@@ -1,0 +1,17 @@
+{
+  "name": "full",
+  "packs": [
+    "core",
+    "engineering",
+    "planning",
+    "quality",
+    "product",
+    "growth",
+    "design",
+    "research",
+    "writing",
+    "personal",
+    "developer-experience",
+    "community"
+  ]
+}

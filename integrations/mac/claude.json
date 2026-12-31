@@ -60,21 +60,21 @@
     "revision": "e2e92e7b4b8229253ed5c8e81dc65463fdeddda5"
   },
   {
-    "plugin": "self-critique@claude-kit",
+    "plugin": "self-critique@toolkit-devx",
     "scope": "user",
     "version": "0.1.0",
-    "revision": "69257b7fcba8680e700539009c252a271039536f"
+    "source": "integrations/claude-code"
   },
   {
-    "plugin": "prompt-enhancer@claude-kit",
+    "plugin": "prompt-enhancer@toolkit-devx",
     "scope": "user",
     "version": "0.1.0",
-    "revision": "2de0f1a8f74c5252a3e8805decc2a06b3f58a309"
+    "source": "integrations/claude-code"
   },
   {
-    "plugin": "ship-bar@claude-kit",
+    "plugin": "ship-bar@toolkit-devx",
     "scope": "user",
     "version": "0.1.0",
-    "revision": "dd1a4aee0ce5bc530aa8d3451abab9b9ee7710e9"
+    "source": "integrations/claude-code"
   }
 ]

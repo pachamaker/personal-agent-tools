@@ -1,0 +1,18 @@
+{
+  "name": "design",
+  "title": "Дизайн и прототипы",
+  "skills": [
+    "personal-design-system",
+    "personal-visual-brief",
+    "personal-web-artifact",
+    "personal-diagrams",
+    "ui-prototype"
+  ],
+  "roles": [
+    "ui-prototype-designer"
+  ],
+  "plugins": [
+    "frontend-design",
+    "chrome-devtools"
+  ]
+}

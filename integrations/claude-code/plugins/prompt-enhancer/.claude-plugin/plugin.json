@@ -1,0 +1,9 @@
+{
+  "name": "prompt-enhancer",
+  "version": "0.1.0",
+  "description": "Enhance and Send buttons above the prompt: rewrites your draft with fitting skills, project context, questions to ask, and what done looks like",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "pachamaker"
+  }
+}

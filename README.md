@@ -1,10 +1,24 @@
 # Personal Agent Tools
 
-[Восстановить профиль Codex на новом Mac](integrations/mac/README.md) · [Правила добавления инструментов](AGENTS.md)
+[12 наборов](packs/README.md) · [5 профилей Codex](integrations/mac/README.md) · [Claude Code](integrations/claude-code/README.md) · [Правила](AGENTS.md)
 
 Набор для Codex, который помогает пройти путь от постановки задачи до проверки результата. Можно взять один навык для текущего чата, поручить отдельную проверку субагенту или собрать рабочий профиль с общими правилами и автоматическими обновлениями.
 
-[Установка плагинов](plugins/README.md) · [Новый Mac](integrations/codex/updates.md#новый-mac) · [Последний релиз](https://github.com/pachamaker/personal-agent-tools/releases/latest) · [GitHub Actions](https://github.com/pachamaker/personal-agent-tools/actions)
+[Установка плагинов](plugins/README.md) · [Новый Mac](integrations/mac/README.md) · [Последний релиз](https://github.com/pachamaker/personal-agent-tools/releases/latest) · [GitHub Actions](https://github.com/pachamaker/personal-agent-tools/actions)
+
+## Переносимый профиль
+
+Из проверенной копии репозитория с Python 3.11+ и Codex CLI:
+
+```sh
+./toolkit list
+./toolkit install --profile founder --dry-run
+./toolkit install --profile founder
+./toolkit doctor
+CODEX_HOME="$HOME/.codex-toolkit/current" codex
+```
+
+Founder включает 45 навыков toolkit и 10 ролей. Внешние роли добавляются выборочно через --agency или все сразу в full. Профиль создаётся отдельно от действующего окружения. [Инструкция и откат](integrations/mac/README.md).
 
 ## С чего начать
 
@@ -12,7 +26,7 @@
 |---|---|---|
 | Попробовать навык | Установить [Personal Agent Kit](plugins/README.md#установка-через-marketplace) | В новом чате выполнить пример ниже |
 | Обсудить решение | Выбрать [Consigliere](plugins/consigliere/README.md) и [способ установки](plugins/README.md) | Сравнить ответ с [пробным диалогом](evals/consigliere-decisions.md) |
-| Настроить рабочий профиль на macOS или Linux | Выбрать [компоненты обновлятора](integrations/codex/updates.md#первый-запуск) | Выполнить `check`, затем проверить навыки и роли в новом чате |
+| Управлять компонентами через отдельный обновлятор | Выбрать [компоненты обновлятора](integrations/codex/updates.md#первый-запуск) | Выполнить `check`, затем проверить навыки и роли в новом чате |
 | Добавить правила в один проект | Сопоставить [шаблон AGENTS.md](integrations/codex/core/README.md) с правилами проекта | Попросить назвать источник и критерий готовности |
 | Изменить набор | Начать с [руководства по сборке](scripts/README.md) | Пройти [тесты](tests/README.md) и [пробные задания](evals/README.md) |
 

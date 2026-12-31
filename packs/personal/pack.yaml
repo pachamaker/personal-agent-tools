@@ -1,0 +1,15 @@
+{
+  "name": "personal",
+  "title": "Личные инструменты",
+  "skills": [
+    "things-project"
+  ],
+  "roles": [],
+  "plugins": [
+    "consigliere",
+    "morning-digest"
+  ],
+  "optional": [
+    "integrations/mac/guards.py"
+  ]
+}
