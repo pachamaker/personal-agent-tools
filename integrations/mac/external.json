@@ -1,0 +1,40 @@
+{
+  "claude-plugins-official": {
+    "repo": "anthropics/claude-plugins-official",
+    "commit": "c9308d8f85c0dd11919e9c9620743e5246980241",
+    "plugins": [
+      "context7",
+      "feature-dev",
+      "frontend-design",
+      "superpowers",
+      "mcp-server-dev",
+      "mcp-apps",
+      "chrome-devtools",
+      "code-review",
+      "security-guidance"
+    ]
+  },
+  "humanizer": {
+    "repo": "blader/humanizer",
+    "commit": "4440bf266fc1958ed52729e830c0c9139f6dbfc3",
+    "plugins": [
+      "humanizer"
+    ]
+  },
+  "ponytail": {
+    "repo": "DietrichGebert/ponytail",
+    "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+    "plugins": [
+      "ponytail"
+    ]
+  },
+  "claude-kit": {
+    "repo_env": "TOOLKIT_PRIVATE_REPO",
+    "commit": "dd1a4aee0ce5bc530aa8d3451abab9b9ee7710e9",
+    "plugins": [
+      "prompt-enhancer",
+      "self-critique",
+      "ship-bar"
+    ]
+  }
+}

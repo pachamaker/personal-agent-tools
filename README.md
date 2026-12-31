@@ -1,5 +1,7 @@
 # Personal Agent Tools
 
+[Восстановить профиль Codex на новом Mac](integrations/mac/README.md) · [Правила добавления инструментов](AGENTS.md)
+
 Набор для Codex, который помогает пройти путь от постановки задачи до проверки результата. Можно взять один навык для текущего чата, поручить отдельную проверку субагенту или собрать рабочий профиль с общими правилами и автоматическими обновлениями.
 
 [Установка плагинов](plugins/README.md) · [Новый Mac](integrations/codex/updates.md#новый-mac) · [Последний релиз](https://github.com/pachamaker/personal-agent-tools/releases/latest) · [GitHub Actions](https://github.com/pachamaker/personal-agent-tools/actions)

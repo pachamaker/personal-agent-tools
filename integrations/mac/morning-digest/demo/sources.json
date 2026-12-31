@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ai_digest",
+    "title": "Engineering & AI Digest",
+    "kind": "digest",
+    "url": null
+  },
+  {
+    "id": "telegram-leadgr",
+    "title": "Teamlead Good Reads",
+    "kind": "telegram",
+    "url": "https://t.me/leadgr"
+  },
+  {
+    "id": "telegram-llm-under-hood",
+    "title": "LLM под капотом",
+    "kind": "telegram",
+    "url": "https://t.me/llm_under_hood"
+  },
+  {
+    "id": "demo3",
+    "title": "Example 3",
+    "kind": "web",
+    "url": "https://example.org/demo3"
+  },
+  {
+    "id": "demo4",
+    "title": "Example 4",
+    "kind": "web",
+    "url": "https://example.org/demo4"
+  },
+  {
+    "id": "reddit-mcpservers",
+    "title": "r/MCPservers",
+    "kind": "reddit",
+    "url": "https://www.reddit.com/r/MCPservers/"
+  },
+  {
+    "id": "reddit-selfhosted",
+    "title": "r/selfhosted",
+    "kind": "reddit",
+    "url": "https://www.reddit.com/r/selfhosted/"
+  },
+  {
+    "id": "reddit-obsidianmd",
+    "title": "r/ObsidianMD",
+    "kind": "reddit",
+    "url": "https://www.reddit.com/r/ObsidianMD/"
+  },
+  {
+    "id": "medium-daily",
+    "title": "Medium Digest",
+    "kind": "email",
+    "url": null
+  },
+  {
+    "id": "dev-mcp",
+    "title": "DEV #mcp",
+    "kind": "dev.to",
+    "url": "https://dev.to/t/mcp"
+  }
+]

@@ -1,0 +1,5 @@
+{
+  "name": "morning-digest-local",
+  "interface": {"displayName": "Утренний выпуск"},
+  "plugins": [{"name": "morning-digest", "source": {"source": "local", "path": "./"}}]
+}
