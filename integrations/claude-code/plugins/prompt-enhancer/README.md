@@ -15,7 +15,7 @@
 claude plugin install prompt-enhancer@toolkit-devx
 ```
 
-Маркетплейс `toolkit-devx` подключается один раз на каждом Mac — см. README в корне репозитория.
+Маркетплейс `toolkit-devx` подключается один раз на каждом Mac — см. [инструкцию для Claude Code](../../README.md#установка).
 
 ## Проверка
 

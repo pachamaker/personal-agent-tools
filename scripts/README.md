@@ -9,6 +9,7 @@
 ```sh
 python3 scripts/check.py
 python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s integrations/mac/morning-digest -v
 python3 scripts/build.py
 ```
 
@@ -19,6 +20,8 @@ python3 scripts/build.py
 В ZIP попадают манифесты, лицензия и содержимое `skills/`. README и CHANGELOG пакета доступны в Git. Marketplace, роли, core, hooks и скрипты поставляются с исходниками. Правила исключений для локальных файлов перечислены в [.gitignore](../.gitignore).
 
 ## Внести изменение
+
+Сначала найдите компонент в [каталоге наборов](../packs/README.md). Для нового компонента выберите один основной `pack.yaml` и добавьте его имя в `skills`, `roles` или `plugins`. При изменении состава профиля обновите [его манифест](../profiles). Сверьте каталоги, ожидаемые количества и [тесты профиля](../tests/test_mac_profile.py). Проверьте `./toolkit list` и план установки затронутого профиля с `--dry-run`.
 
 - **Навык.** Откройте [каталог плагинов](../plugins/README.md), затем нужный `SKILL.md`. Ссылки из навыка должны оставаться внутри его каталога. Обновите список навыков и добавьте наблюдаемый пример в [evals](../evals/README.md).
 - **Пакет.** При изменении версии или числа навыков сверьте оба манифеста, `PACKAGES` в [check.py](check.py), README и CHANGELOG пакета. Для нового пакета потребуется также запись в [marketplace](../.agents/plugins/marketplace.json).
@@ -31,6 +34,8 @@ python3 scripts/build.py
 
 | Скрипт | Назначение | Особенность |
 |---|---|---|
+| [toolkit_cli.py](toolkit_cli.py) | [Профили и откат](../integrations/mac/README.md) | Вход через `./toolkit`. Для отдельного корня укажите `--root` перед командой |
+| [restore_mac.py](restore_mac.py) | Сборка профиля в новом каталоге и проверка через Codex | Используется также внутри toolkit |
 | [check_duplicates.py](check_duplicates.py) | [Поиск повторов](../integrations/codex/README.md#проверка-дублей) | Читает активный каталог Codex для выбранного проекта |
 | [update_harness.py](update_harness.py) | [Установка и восстановление](../integrations/codex/updates.md) | Требует Python 3.11+. После прерывания даже `check` может завершить откат |
 | [manage_hooks.py](manage_hooks.py) | [Регистрация hooks](../integrations/codex/hooks/README.md) | Сначала выполните `preview`. Для управляемого профиля подключайте через обновлятор |

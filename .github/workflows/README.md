@@ -7,6 +7,8 @@
 | [Check packages](check.yml) | push, PR, вручную или из другого workflow | Проверки на Ubuntu с Python 3.11 и артефакт `plugin-packages` |
 | [Publish release](release.yml) | Вручную из `main` | Проверенная сборка и preview, при включённом `publish` также тег и релиз |
 
+Check packages запускает проверку исходников, тесты из `tests` и отдельную серию Morning Digest, затем собирает два ZIP. Установку профиля в Codex и [тесты интерфейса Claude Code](../../integrations/claude-code/README.md#проверка) выполняют отдельно. Слияние PR запускает проверку ветки, а выпуск версии требует ручного запуска Publish release.
+
 Перед выпуском сопоставьте SHA в [Actions](https://github.com/pachamaker/personal-agent-tools/actions) с вершиной `main`. Проверьте [состав архивов](../../scripts/README.md) и [поведение](../../evals/README.md) в отдельном профиле. Учитывайте, что стабильный релиз получат и пользователи [автообновления](../../integrations/codex/updates.md).
 
 ## Выпуск стабильной версии
