@@ -1,0 +1,14 @@
+{
+  "engineering-suite-grill-me": {
+    "source": "ChatGPT / Engineering Suite — Grill Me",
+    "restore": "Подключить в каталоге ChatGPT под своим аккаунтом. Сверить имена и SHA-256 содержимого SKILL.md (UTF-8).",
+    "license": "Условия поставщика. Право на распространение не подтверждено.",
+    "sha256": {
+      "entry-grill-me": "70e83fba7860f9d9bf6ec7e2746494054ef7519c528512a834abb5c4b705688a",
+      "domain-modeling": "f842e2604d468313f968d225e68f707f08ebf0c8764f50254f920535ad01a40a",
+      "grilling": "05eda00533d358bb646147c2ffa8c38129103629f679d7c977f67a6afc18ccaf",
+      "interview-me": "b9d69dfa27c713dc4d94dc2ed9a5aafde8081bddfd6a69a9a12028e5f4be9eab",
+      "idea-refine": "addadd479af9ee9f903e02d8f43952d95769547453668dc31bfcfda1d0c7e366"
+    }
+  }
+}

@@ -23,7 +23,7 @@ cd personal-agent-tools
 CODEX_HOME="$HOME/.codex-toolkit/current" codex
 ```
 
-Проверка Founder должна показать 45 навыков toolkit, 10 ролей и 17 плагинов. Команда запуска использует отдельный профиль только для этой сессии. Для уже установленного профиля откройте [обновление и откат](integrations/mac/README.md#обновление-и-восстановление).
+Проверка Founder должна показать 48 навыков toolkit, 10 ролей и 17 плагинов. Команда запуска использует отдельный профиль только для этой сессии. Для уже установленного профиля откройте [обновление и откат](integrations/mac/README.md#обновление-и-восстановление).
 
 | Профиль | Для каких задач |
 |---|---|
@@ -90,3 +90,7 @@ $personal-readiness-check Нужно выпустить версию B.
 Версии пакетов независимы. В [v0.8.0](https://github.com/pachamaker/personal-agent-tools/releases/tag/v0.8.0) входят Kit 0.8.0 и Consigliere 3.10.0. Для воспроизведения установки открывайте документацию из того же тега. [История проверок](VALIDATION.md) относится к указанным в ней версиям.
 
 Собственные инструкции и код — [MIT](LICENSE). Дизайн-референсы Bergside сохраняют свою [MIT-лицензию](plugins/personal-agent-kit/skills/ui-prototype/references/LICENSE). Происхождение указано в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Проверка установленного Codex
+
+`./toolkit audit` сравнивает основной профиль Desktop с Founder. Для проверки локальных переопределений добавь `--project /path/to/repo` для каждого проекта. [Границы проверки и облачные зависимости](integrations/mac/README.md#аудит-codex).

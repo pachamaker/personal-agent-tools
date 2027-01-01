@@ -12,7 +12,7 @@ class MacProfileTest(unittest.TestCase):
         names = [p.parent.name for folder in (mac.ROOT / "plugins", mac.MAC / "skills",
                                               mac.MAC / "morning-digest/skills")
                  for p in folder.rglob("SKILL.md")]
-        self.assertEqual(len(names), 45)
+        self.assertEqual(len(names), 48)
         self.assertEqual(len(set(names)), len(names))
         spec = mac.load("agency/roles.json")
         self.assertEqual(len(spec["roles"]), 183)
