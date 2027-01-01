@@ -9,5 +9,8 @@
   "roles": [
     "senior-dev-planner"
   ],
-  "plugins": []
+  "plugins": [],
+  "cloud": [
+    "engineering-suite-grill-me"
+  ]
 }

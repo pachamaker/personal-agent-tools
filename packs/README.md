@@ -10,7 +10,7 @@
 
 ## [engineering](engineering/pack.yaml) — Разработка и архитектура
 
-- **Навыки** — `personal-architecture`, `personal-feature-work`, `personal-debugging`, `personal-mobile`, `personal-react-dev`, `personal-commit-work`, `personal-project-bootstrap`, `personal-pr-follow-up`
+- **Навыки** — `personal-architecture`, `personal-feature-work`, `personal-debugging`, `personal-mobile`, `personal-react-dev`, `personal-commit-work`, `personal-project-bootstrap`, `personal-pr-follow-up`, `feature-contract`
 - **Роли** — `personal-architect`, `senior-architect-adr`, `codebase-speed-searcher`
 - **Плагины** — `context7`, `feature-dev`, `mcp-server-dev`, `mcp-apps`
 - **Для отдельного проекта** — `apple-development-principle`
@@ -19,10 +19,11 @@
 
 - **Навыки** — `personal-delivery-loop`, `personal-briefing`, `personal-idea-review`
 - **Роли** — `senior-dev-planner`
+- **Облако** — `engineering-suite-grill-me` (подключается отдельно)
 
 ## [quality](quality/pack.yaml) — Проверка результата
 
-- **Навыки** — `personal-code-review`, `personal-test-plan`, `personal-readiness-check`, `personal-browser-check`, `personal-visual-check`
+- **Навыки** — `personal-code-review`, `personal-test-plan`, `personal-readiness-check`, `personal-browser-check`, `personal-visual-check`, `change-impact-review`
 - **Роли** — `personal-reviewer`, `regression-reviewer`, `readiness-reviewer`, `evidence-auditor`
 - **Плагины** — `code-review`, `security-guidance`
 
@@ -52,7 +53,7 @@
 
 ## [personal](personal/pack.yaml) — Личные инструменты
 
-- **Навыки** — `things-project`
+- **Навыки** — `things-project`, `surprise-me`
 - **Плагины** — `consigliere`, `morning-digest`
 - **По выбору** — `integrations/mac/guards.py`
 

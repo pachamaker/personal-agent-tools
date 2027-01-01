@@ -94,6 +94,9 @@ def check_registry():
         actual = Counter(x for pack in PACKS.values() for x in pack[key])
         if actual != Counter(sources):
             raise ValueError(f"{key}: extra {actual-Counter(sources)}, missing {Counter(sources)-actual}")
+    cloud = [name for pack in PACKS.values() for name in pack.get("cloud", [])]
+    if Counter(cloud) != Counter(load("cloud.json").keys()):
+        raise ValueError("Cloud registry mismatch")
     if set(PROFILES["full"]) != set(PACKS):
         raise ValueError("Incomplete full profile")
     for profile, packs in PROFILES.items():

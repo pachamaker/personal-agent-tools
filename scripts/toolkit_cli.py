@@ -33,10 +33,25 @@ def run(args):
     mac.check_registry()
     root = args.root.expanduser().resolve()
     cmd = args.command
+    if cmd == "audit":
+        from .audit import inspect
+        findings = inspect(Path.home(), args.profile, args.project)
+        for finding in findings:
+            print(finding)
+        print("Codex configuration findings:",len(findings))
+        if findings:
+            raise SystemExit(1)
+        return
+    if cmd in ("install", "update", "rollback", "backup"):
+        desktop = (Path.home()/".codex").resolve()
+        if root.is_relative_to(desktop) or any(
+                (root/k).resolve().is_relative_to(desktop)
+                for k in ("current", "previous", "backup", "generations")):
+            raise ValueError("Desktop profile protected")
     if cmd == "list":
         for key,p in sorted(mac.PACKS.items()):
             print(key, "—", p["title"])
-            for field in ("skills","roles","plugins","project_only","optional"):
+            for field in ("skills","roles","plugins","project_only","optional","cloud"):
                 if p.get(field):
                     print(" ", field, ", ".join(p[field]))
         for name, packs in mac.PROFILES.items():
@@ -98,6 +113,9 @@ def main():
     sub = parser.add_subparsers(dest="command",required=True)
     for name in ("list","doctor","check-duplicates","backup"):
         sub.add_parser(name)
+    audit = sub.add_parser("audit", help="Compare local Codex with the toolkit")
+    audit.add_argument("--project", type=Path, action="append", default=[])
+    audit.add_argument("--profile", default="founder", choices=[k for k in mac.PROFILES if "community" not in mac.PROFILES[k]])
     sub.add_parser("rollback").add_argument("--backup",action="store_true")
     for name in ("install","update"):
         arg = sub.add_parser(name)

@@ -6,7 +6,8 @@
     "personal-test-plan",
     "personal-readiness-check",
     "personal-browser-check",
-    "personal-visual-check"
+    "personal-visual-check",
+    "change-impact-review"
   ],
   "roles": [
     "personal-reviewer",
